@@ -1,0 +1,28 @@
+{
+  "name": "agy-fast-neo",
+  "displayName": "agy-fast Neo",
+  "version": "0.3.5",
+  "description": "Reduce Antigravity task latency with batched search, atomic multi-hunk edits, symbol outlines, concurrent checks, fast session snapshots, and on-demand skills.",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "VIE-NguyenThanhTam",
+    "url": "https://github.com/VIE-NguyenThanhTam"
+  },
+  "homepage": "https://github.com/VIE-NguyenThanhTam/agy-fast-neo",
+  "repository": "https://github.com/VIE-NguyenThanhTam/agy-fast-neo",
+  "license": "MIT",
+  "keywords": [
+    "performance",
+    "latency",
+    "batch",
+    "search",
+    "edit",
+    "mcp",
+    "productivity"
+  ],
+  "suggestedPrompts": [
+    "Search for all route handlers across the codebase and summarize their symbols",
+    "Apply related edits across multiple files and run typecheck in one call",
+    "Run typecheck, lint, and tests concurrently with compact output"
+  ]
+}
