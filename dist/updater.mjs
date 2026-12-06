@@ -313,7 +313,7 @@ function spawnAndCollect(commandOrBin, args, shell, options) {
 }
 
 // src/utils/updater-core.ts
-var DEFAULT_REPO_URL = "https://github.com/VIE-NguyenThanhTam/agy-fast-neo.git";
+var DEFAULT_REPO_URL = "https://github.com/VIE-NguyenThanhTam/Neon-Fast.git";
 var DEFAULT_CHECK_INTERVAL_HOURS = 4;
 var LOCK_STALE_MS = 10 * 60 * 1e3;
 var UPDATER_RUNTIME_FILES = [

@@ -2937,7 +2937,7 @@ async function runConfig(opts) {
     console.log(`  - autoUpdate        : ${cfg.autoUpdate || "notify"}`);
     console.log(`  - checkIntervalHours: ${cfg.checkIntervalHours || 4}`);
     console.log(`  - channel           : ${cfg.channel || "release"}`);
-    console.log(`  - repoUrl           : ${cfg.repoUrl || "https://github.com/VIE-NguyenThanhTam/agy-fast-neo.git"}`);
+    console.log(`  - repoUrl           : ${cfg.repoUrl || "https://github.com/VIE-NguyenThanhTam/Neon-Fast.git"}`);
     console.log(`  - editsFormat       : ${cfg.editsFormat || "auto"}`);
     console.log(`  - toolLoading       : ${cfg.toolLoading || "core"}`);
     if (appliedToolLoadingNote) {

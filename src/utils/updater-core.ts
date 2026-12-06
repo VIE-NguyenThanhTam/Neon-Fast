@@ -5,8 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { execBinaryAsync, withNonInteractiveGitEnv } from "./exec-utils.js";
 
-export const DEFAULT_REPO_URL = "https://github.com/VIE-NguyenThanhTam/agy-fast-neo.git";
-export const DEFAULT_GITHUB_SLUG = "VIE-NguyenThanhTam/agy-fast-neo";
+export const DEFAULT_REPO_URL = "https://github.com/VIE-NguyenThanhTam/Neon-Fast.git";
+export const DEFAULT_GITHUB_SLUG = "VIE-NguyenThanhTam/Neon-Fast";
 export const DEFAULT_CHECK_INTERVAL_HOURS = 4;
 export const LOCK_STALE_MS = 10 * 60 * 1000;
 

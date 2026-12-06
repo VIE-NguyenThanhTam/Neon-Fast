@@ -8,10 +8,10 @@ set -eu
 #   ./install.sh doctor
 #   ./install.sh uninstall
 # Remote usage:
-#   curl -fsSL https://raw.githubusercontent.com/VIE-NguyenThanhTam/agy-fast-neo/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/VIE-NguyenThanhTam/Neon-Fast/main/install.sh | sh
 
 PLUGIN_NAME="agy-fast-neo"
-DEFAULT_REPO="https://github.com/VIE-NguyenThanhTam/agy-fast-neo.git"
+DEFAULT_REPO="https://github.com/VIE-NguyenThanhTam/Neon-Fast.git"
 if [ -n "${HOME:-}" ]; then
   DEFAULT_TARGET="${HOME}/.gemini/config/plugins/${PLUGIN_NAME}"
 else

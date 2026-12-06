@@ -10,8 +10,8 @@
 
 **Latency, Token-Quota & Tool-Call Accelerator Plugin for Google Antigravity**
 
-[![Version](https://img.shields.io/github/v/tag/VIE-NguyenThanhTam/agy-fast-neo?label=version&sort=semver&style=flat-square&color=38BDF8&labelColor=0F172A)](CHANGELOG.md)
-[![GitHub Stars](https://img.shields.io/github/stars/VIE-NguyenThanhTam/agy-fast-neo?style=flat-square&color=FACC15&labelColor=0F172A)](https://github.com/VIE-NguyenThanhTam/agy-fast-neo/stargazers)
+[![Version](https://img.shields.io/github/v/tag/VIE-NguyenThanhTam/Neon-Fast?label=version&sort=semver&style=flat-square&color=38BDF8&labelColor=0F172A)](CHANGELOG.md)
+[![GitHub Stars](https://img.shields.io/github/stars/VIE-NguyenThanhTam/Neon-Fast?style=flat-square&color=FACC15&labelColor=0F172A)](https://github.com/VIE-NguyenThanhTam/Neon-Fast/stargazers)
 [![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-22C55E?style=flat-square&logo=node.js&logoColor=white&labelColor=0F172A)](#quick-start)
 [![Runtime Dependencies: 0](https://img.shields.io/badge/runtime%20deps-0-38BDF8?style=flat-square&labelColor=0F172A)](#how-it-works)
 [![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-64748B?style=flat-square&labelColor=0F172A)](#quick-start)
@@ -65,12 +65,12 @@ Installs runtime files to `~/.gemini/config/plugins/agy-fast-neo`, runs `agy plu
 
 **macOS / Linux:**
 ```bash
-curl -fsSL https://raw.githubusercontent.com/VIE-NguyenThanhTam/agy-fast-neo/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/VIE-NguyenThanhTam/Neon-Fast/main/install.sh | sh
 ```
 
 **Windows (PowerShell):**
 ```powershell
-irm https://raw.githubusercontent.com/VIE-NguyenThanhTam/agy-fast-neo/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/VIE-NguyenThanhTam/Neon-Fast/main/install.ps1 | iex
 ```
 
 **Any OS (via npm / `npx`, once published):**
@@ -110,8 +110,8 @@ Optional flags: pass `"--tools", "batch_search,quick_outline,run_checks"` to exp
 
 #### Local Clone (Any OS)
 ```bash
-git clone https://github.com/VIE-NguyenThanhTam/agy-fast-neo.git
-cd agy-fast-neo
+git clone https://github.com/VIE-NguyenThanhTam/Neon-Fast.git
+cd Neon-Fast
 node scripts/install.mjs install
 ```
 
@@ -120,12 +120,12 @@ Antigravity automatically discovers plugins placed in `~/.gemini/config/plugins/
 
 ```bash
 # macOS / Linux
-git clone https://github.com/VIE-NguyenThanhTam/agy-fast-neo.git ~/.gemini/config/plugins/agy-fast-neo
+git clone https://github.com/VIE-NguyenThanhTam/Neon-Fast.git ~/.gemini/config/plugins/agy-fast-neo
 ```
 
 ```powershell
 # Windows (PowerShell)
-git clone https://github.com/VIE-NguyenThanhTam/agy-fast-neo.git "$env:USERPROFILE\.gemini\config\plugins\agy-fast-neo"
+git clone https://github.com/VIE-NguyenThanhTam/Neon-Fast.git "$env:USERPROFILE\.gemini\config\plugins\agy-fast-neo"
 ```
 
 #### Native Antigravity CLI (`agy`)
@@ -144,7 +144,7 @@ node scripts/install.mjs install --project /path/to/your-repo
 #### Ask Antigravity Directly
 Paste this prompt into Antigravity:
 ```text
-Clone https://github.com/VIE-NguyenThanhTam/agy-fast-neo.git to ~/.gemini/config/plugins/agy-fast-neo, run `node ~/.gemini/config/plugins/agy-fast-neo/scripts/install.mjs doctor`, and enable the agy-fast-neo plugin.
+Clone https://github.com/VIE-NguyenThanhTam/Neon-Fast.git to ~/.gemini/config/plugins/agy-fast-neo, run `node ~/.gemini/config/plugins/agy-fast-neo/scripts/install.mjs doctor`, and enable the agy-fast-neo plugin.
 ```
 
 </details>
@@ -439,6 +439,6 @@ npm run validate    # Run `agy plugin validate --strict .`
 
 ## Upstream Attribution & License
 
-`Neon Fast` (`agy-fast-neo`) is an independent, Gemini 4 Neon & Orchestrator-optimized edition maintained at [`VIE-NguyenThanhTam/agy-fast-neo`](https://github.com/VIE-NguyenThanhTam/agy-fast-neo), built on the MIT-licensed [`INK-Q/agy-fast`](https://github.com/INK-Q/agy-fast) core engine created by `inkwhite` and its contributors.
+`Neon Fast` (`agy-fast-neo`) is an independent, Gemini 4 Neon & Orchestrator-optimized edition maintained at [`VIE-NguyenThanhTam/Neon-Fast`](https://github.com/VIE-NguyenThanhTam/Neon-Fast), built on the MIT-licensed [`INK-Q/agy-fast`](https://github.com/INK-Q/agy-fast) core engine created by `inkwhite` and its contributors.
 
 Licensed under the [MIT License](LICENSE).

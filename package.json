@@ -4,10 +4,10 @@
   "description": "Policy-compliant latency and tool-call accelerator plugin for Google Antigravity",
   "type": "module",
   "author": "VIE-NguyenThanhTam (based on agy-fast by inkwhite)",
-  "homepage": "https://github.com/VIE-NguyenThanhTam/agy-fast-neo#readme",
+  "homepage": "https://github.com/VIE-NguyenThanhTam/Neon-Fast#readme",
   "repository": {
     "type": "git",
-    "url": "https://github.com/VIE-NguyenThanhTam/agy-fast-neo.git"
+    "url": "https://github.com/VIE-NguyenThanhTam/Neon-Fast.git"
   },
   "license": "MIT",
   "engines": {

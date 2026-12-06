@@ -1876,7 +1876,7 @@ import { spawn as spawn2 } from "node:child_process";
 import { promises as fs3, realpathSync } from "node:fs";
 import os4 from "node:os";
 import path5 from "node:path";
-var DEFAULT_REPO_URL = "https://github.com/VIE-NguyenThanhTam/agy-fast-neo.git";
+var DEFAULT_REPO_URL = "https://github.com/VIE-NguyenThanhTam/Neon-Fast.git";
 var DEFAULT_CHECK_INTERVAL_HOURS = 4;
 var LOCK_STALE_MS = 10 * 60 * 1e3;
 function getHomeDir(env = process.env, platform = process.platform) {
