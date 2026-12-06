@@ -3,7 +3,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/logo-light.svg" />
   <source media="(prefers-color-scheme: light)" srcset="assets/logo-dark.svg" />
-  <img src="assets/logo.svg" alt="agy-fast logo" width="80" />
+  <img src="assets/logo.svg" alt="Neon Fast logo" width="80" />
 </picture>
 
 # Neon Fast
@@ -168,7 +168,7 @@ Empirical analysis of **55 real Antigravity sessions** (**8,446 LLM turns**, **1
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="assets/architecture-light.svg" />
-    <img alt="agy-fast Hybrid Execution Architecture" src="assets/architecture-light.svg" width="100%" />
+    <img alt="Neon Fast Hybrid Execution Architecture" src="assets/architecture-light.svg" width="100%" />
   </picture>
 </p>
 
