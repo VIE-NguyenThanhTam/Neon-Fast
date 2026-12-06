@@ -297,7 +297,7 @@ export function detectHostIdentity(signals: HostSignals = {}): HostIdentity {
       ? signals.modelName.trim()
       : undefined;
 
-  const override = parseHostOverride(env.AGY_FAST_HOST);
+  const override = parseHostOverride(env.AGY_FAST_NEO_HOST || env.AGY_FAST_HOST);
   if (override) {
     return {
       surface: override.surface,
@@ -414,7 +414,8 @@ export function resolveHostCompat(
     if (rule.reason) reasons.push(rule.reason);
   }
 
-  const envMode = parseEditsFormatMode(env.AGY_FAST_EDITS_FORMAT);
+  const envModeRaw = env.AGY_FAST_NEO_EDITS_FORMAT || env.AGY_FAST_EDITS_FORMAT;
+  const envMode = parseEditsFormatMode(envModeRaw);
   const cfgMode = parseEditsFormatMode(signals.configEditsFormat);
 
   let editsFormat: ResolvedEditsFormat = "array";
@@ -426,11 +427,11 @@ export function resolveHostCompat(
   if (envMode === "array" || envMode === "string") {
     editsFormat = envMode;
     editsFormatSource = "env-override";
-    reason = `Forced by AGY_FAST_EDITS_FORMAT=${envMode}`;
+    reason = `Forced by ${env.AGY_FAST_NEO_EDITS_FORMAT ? "AGY_FAST_NEO_EDITS_FORMAT" : "AGY_FAST_EDITS_FORMAT"}=${envMode}`;
   } else if (envMode !== "auto" && (cfgMode === "array" || cfgMode === "string")) {
     editsFormat = cfgMode;
     editsFormatSource = "config-override";
-    reason = `Configured in agy-fast config.json (editsFormat=${cfgMode})`;
+    reason = `Configured in agy-fast-neo config.json (editsFormat=${cfgMode})`;
   } else if (ruleEditsFormat !== undefined) {
     editsFormat = ruleEditsFormat;
     editsFormatSource = "compat-rule";
@@ -473,7 +474,7 @@ export function formatHostSummary(compat: ResolvedHostCompat): string {
 }
 
 function getConfigPath(env: NodeJS.ProcessEnv = process.env): string {
-  const custom = env.AGY_FAST_CACHE_DIR?.trim();
+  const custom = env.AGY_FAST_NEO_CACHE_DIR?.trim() || env.AGY_FAST_CACHE_DIR?.trim();
   const home =
     process.platform === "win32"
       ? env.USERPROFILE || env.HOME || os.homedir()

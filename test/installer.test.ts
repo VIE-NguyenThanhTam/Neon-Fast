@@ -52,8 +52,9 @@ describe("installer", () => {
     assert.match(out1, /Tool loading: core \(4\/5 tools eager in mcp_config\.json\)/);
     assert.match(out1, /Skills\s+: OK \(3\/3: agy-fast-neo-handoff, agy-fast-neo-visual-verify, agy-fast-neo-swarm-cli\)/);
     assert.match(out1, /SessionStart: OK/);
+    assert.match(out1, /PreInvocation: OK/);
 
-    // Verify all runtime files (including skills and installer for self-doctor) are present and no node_modules copied
+    // Verify all runtime files (including skills, pre-invocation hook, and installer for self-doctor) are present and no node_modules copied
     for (const rel of [
       "plugin.json",
       "mcp_config.json",
@@ -65,6 +66,7 @@ describe("installer", () => {
       "assets/logo.svg",
       "dist/mcp-server.mjs",
       "dist/session-start.mjs",
+      "dist/pre-invocation.mjs",
       "dist/benchmark.mjs",
       "dist/updater.mjs",
       "scripts/install.mjs",
@@ -1392,7 +1394,7 @@ describe("installer", () => {
     const conflictProj = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-conflict-proj-"));
     try {
       const env = { ...process.env, HOME: conflictHome, USERPROFILE: conflictHome };
-      // Install global with eager (5/5) + legacy version 0.3.4, and project with default core (4/5) + 0.3.5
+      // Install global with eager (5/5) + legacy version 0.3.4, and project with default core (4/5) + current version (1.0.0)
       execFileSync(
         process.execPath,
         [INSTALL_SCRIPT, "install", "--no-enable", "--no-acp", "--tool-loading", "eager"],
@@ -1413,7 +1415,7 @@ describe("installer", () => {
         [INSTALL_SCRIPT, "doctor", "--project", conflictProj, "--no-acp"],
         { env, encoding: "utf8" },
       );
-      assert.match(conflictDocOut, /Global sync\s+: CONFLICT — global .* \(v0\.3\.4, 5\/5 eager\) shares server 'agy-fast-neo_fast' with this project install \(v0\.3\.5, 4\/5 eager\)/);
+      assert.match(conflictDocOut, /Global sync\s+: CONFLICT — global .* \(v0\.3\.4, 5\/5 eager\) shares server 'agy-fast-neo_fast' with this project install \(v1\.0\.0, 4\/5 eager\)/);
 
       // Matching global version + eager count suppresses conflict notice
       execFileSync(
@@ -1427,6 +1429,40 @@ describe("installer", () => {
         { env, encoding: "utf8" },
       );
       assert.doesNotMatch(cleanDocOut, /Global sync\s+: CONFLICT/);
+
+      // Legacy side-by-side agy-fast install triggers Legacy sync: CONFLICT
+      const legacyDir = path.join(conflictHome, ".gemini", "config", "plugins", "agy-fast");
+      await fs.mkdir(legacyDir, { recursive: true });
+      await fs.writeFile(
+        path.join(legacyDir, "plugin.json"),
+        JSON.stringify({ name: "agy-fast", version: "0.3.4" }),
+        "utf8",
+      );
+      const legacyConflictOut = execFileSync(
+        process.execPath,
+        [INSTALL_SCRIPT, "doctor", "--no-acp"],
+        { env, encoding: "utf8" },
+      );
+      assert.match(legacyConflictOut, /Legacy sync\s+: CONFLICT — legacy 'agy-fast' v0\.3\.4/);
+
+      // Missing bundled skill makes doctor exit non-zero (ok: false)
+      const globalNeoSkill = path.join(
+        conflictHome,
+        ".gemini",
+        "config",
+        "plugins",
+        "agy-fast-neo",
+        "skills",
+        "agy-fast-neo-handoff",
+        "SKILL.md",
+      );
+      await fs.rm(globalNeoSkill, { force: true });
+      assert.throws(() => {
+        execFileSync(process.execPath, [INSTALL_SCRIPT, "doctor", "--no-acp"], {
+          env,
+          encoding: "utf8",
+        });
+      });
     } finally {
       await fs.rm(conflictHome, { recursive: true, force: true });
       await fs.rm(conflictProj, { recursive: true, force: true });

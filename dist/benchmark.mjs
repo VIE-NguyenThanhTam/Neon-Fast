@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// agy-fast Offline Transcript Benchmark CLI
+// agy-fast-neo Offline Transcript Benchmark CLI
 
 
 // src/benchmark.ts
@@ -916,6 +916,20 @@ function extractAgyFastToolName(call) {
   const m = AGY_FAST_TOOL_RE.exec(name);
   return m?.[1] ?? null;
 }
+function extractAgyFastPluginFlavor(call, cliRawCmd) {
+  if (cliRawCmd) {
+    return /agy-fast-neo/i.test(cliRawCmd) ? "neo" : "legacy";
+  }
+  const name = call.name ?? "";
+  if (name === "call_mcp_tool") {
+    const callArgs = getCallArgs(call);
+    const serverName = unwrapJsonString(
+      callArgs?.ServerName ?? callArgs?.serverName ?? callArgs?.server_name ?? ""
+    );
+    return /agy-fast-neo/i.test(serverName) ? "neo" : "legacy";
+  }
+  return /agy-fast-neo/i.test(name) ? "neo" : "legacy";
+}
 function sessionHasStartupSnapshot(steps) {
   const identitySteps = fullSessionStepsMap.get(steps) ?? steps;
   for (const step of identitySteps) {
@@ -1043,6 +1057,10 @@ function countMcpLogicalOps(fastTool, inner, corrupted) {
   }
   return 1;
 }
+var BUILD_CHECK_COMMAND_RE = /\b(tsc|cargo\s+(?:test|check|build|clippy)|npm\s+(?:test|run\s+(?:test|build|lint|typecheck))|pytest|jest|vitest|eslint|go\s+test|make)\b/i;
+function classifyRunChecksFullKind(commandTexts) {
+  return commandTexts.some((c) => BUILD_CHECK_COMMAND_RE.test(c)) ? "build" : "diagnostic";
+}
 function inspectMcpRunChecks(inner, corrupted) {
   if (!inner) {
     return { isFullMode: false, isSingleCommand: false, commandCount: null };
@@ -1051,17 +1069,31 @@ function inspectMcpRunChecks(inner, corrupted) {
   const modeStr = typeof modeVal === "string" ? unwrapJsonString(modeVal).trim() : "";
   const isFullMode = modeStr === "full";
   if (corrupted) {
-    return { isFullMode, isSingleCommand: false, commandCount: null };
+    return {
+      isFullMode,
+      ...isFullMode ? { fullKind: "diagnostic" } : {},
+      isSingleCommand: false,
+      commandCount: null
+    };
   }
   const cmds = maybeParseJsonValue(inner.commands);
   if (Array.isArray(cmds) && cmds.length > 0) {
+    const cmdTexts = cmds.map(
+      (c) => typeof c === "string" ? c : isPlainRecord(c) && typeof c.command === "string" ? c.command : ""
+    ).filter(Boolean);
     return {
       isFullMode,
+      ...isFullMode ? { fullKind: classifyRunChecksFullKind(cmdTexts) } : {},
       isSingleCommand: cmds.length === 1,
       commandCount: cmds.length
     };
   }
-  return { isFullMode, isSingleCommand: false, commandCount: null };
+  return {
+    isFullMode,
+    ...isFullMode ? { fullKind: "diagnostic" } : {},
+    isSingleCommand: false,
+    commandCount: null
+  };
 }
 function splitLongFlag(raw, valueFlags) {
   if (raw.startsWith("--")) {
@@ -1157,8 +1189,10 @@ function inspectCliRunChecks(args) {
   }
   const effectiveMode = cliOutputMode ?? jsonOutputMode ?? "compact";
   const commandCount = jsonCmdCount !== null ? jsonCmdCount : positionalCount > 0 ? positionalCount : null;
+  const isFullMode = effectiveMode === "full";
   return {
-    isFullMode: effectiveMode === "full",
+    isFullMode,
+    ...isFullMode ? { fullKind: classifyRunChecksFullKind(args) } : {},
     isSingleCommand: commandCount === 1,
     commandCount
   };
@@ -1634,6 +1668,8 @@ function analyzeTranscriptSessions(sessions) {
   let streamWaitSec = 0;
   let toolExecTimeSec = 0;
   let totalOutputTokens = 0;
+  let totalInputTokens = 0;
+  let totalCacheReadTokens = 0;
   let timedOutputTokens = 0;
   let editFileCalls = 0;
   let redundantSameTurnEditFileCalls = 0;
@@ -1646,10 +1682,13 @@ function analyzeTranscriptSessions(sessions) {
     quick_outline: 0,
     run_checks: 0
   };
+  const agyFastPluginBreakdown = { neo: 0, legacy: 0 };
   let agyEagerCalls = 0;
   let agyLazyCalls = 0;
   let agyCliCalls = 0;
   let runChecksFullModeCalls = 0;
+  let runChecksBuildFullCalls = 0;
+  let runChecksDiagnosticFullCalls = 0;
   let runChecksSingleCommandCalls = 0;
   let mcpSpillCalls = 0;
   let agyTruncatedCalls = 0;
@@ -1684,6 +1723,7 @@ function analyzeTranscriptSessions(sessions) {
   let soloUiProgressTurns = 0;
   let cacheHitSum = 0;
   let cacheHitCount = 0;
+  const modelTokenBreakdown = {};
   let turnGapsTotal = 0;
   let turnGapsOver60s = 0;
   let longSse60sTurns = 0;
@@ -1692,6 +1732,7 @@ function analyzeTranscriptSessions(sessions) {
   const cacheMissAttribution = {
     total: 0,
     planModeSwitch: 0,
+    orchestratorDeltaSync: 0,
     modelSwitch: 0,
     errorRetry: 0,
     activeSlowGap: 0,
@@ -1728,6 +1769,7 @@ function analyzeTranscriptSessions(sessions) {
     let betweenCachePlanNotice = false;
     let betweenCacheError = false;
     let missStreak = 0;
+    const lastCtxByModel = /* @__PURE__ */ new Map();
     const flushMissStreak = () => {
       if (missStreak >= 3) {
         cacheMissAttribution.sustainedCollapseRuns += 1;
@@ -1794,6 +1836,22 @@ function analyzeTranscriptSessions(sessions) {
       const safeCacheTok = Number.isFinite(cacheTok) && cacheTok > 0 ? cacheTok : 0;
       const ctxTok = safeInTok + safeCacheTok;
       const curModel = typeof step.model === "string" && step.model.trim() ? step.model.trim() : null;
+      if (ctxTok > 0) {
+        totalInputTokens += safeInTok;
+        totalCacheReadTokens += safeCacheTok;
+      }
+      if (curModel && (ctxTok > 0 || safeOutTok > 0)) {
+        const entry = modelTokenBreakdown[curModel] ?? (modelTokenBreakdown[curModel] = {
+          turns: 0,
+          inputTokens: 0,
+          cacheReadTokens: 0,
+          outputTokens: 0
+        });
+        entry.turns += 1;
+        entry.inputTokens += safeInTok;
+        entry.cacheReadTokens += safeCacheTok;
+        entry.outputTokens += safeOutTok;
+      }
       const calls = Array.isArray(step.tool_calls) ? step.tool_calls : [];
       if (safeOutTok > 0) {
         thinkingMeasuredTurns += 1;
@@ -1843,34 +1901,42 @@ function analyzeTranscriptSessions(sessions) {
           const isCompacted = prevCacheCtxTok >= 3e4 && ctxTok < prevCacheCtxTok * 0.78;
           if (isCompacted) {
             flushMissStreak();
+            lastCtxByModel.clear();
             cacheMissAttribution.compactionResets += 1;
           } else if (prevCacheCtxTok >= 1e4 && ctxTok >= 1e4) {
             const hitRate = safeCacheTok / ctxTok;
             const retainedRatio = safeCacheTok / prevCacheCtxTok;
             if (hitRate < 0.5 && retainedRatio < 0.75) {
-              cacheMissAttribution.total += 1;
-              missStreak += 1;
-              if (missStreak > cacheMissAttribution.maxConsecutiveMisses) {
-                cacheMissAttribution.maxConsecutiveMisses = missStreak;
-              }
               const rawGapSec = prevCachePlannerMs !== null && tPlanner !== null ? (tPlanner - prevCachePlannerMs) / 1e3 : null;
               const validGapSec = rawGapSec !== null && rawGapSec >= 0 ? rawGapSec : null;
-              if (prevCacheHadPlanSwitch || betweenCachePlanNotice) {
-                cacheMissAttribution.planModeSwitch += 1;
-              } else if (prevCacheModel && curModel && prevCacheModel !== curModel) {
-                cacheMissAttribution.modelSwitch += 1;
-              } else if (betweenCacheError) {
-                cacheMissAttribution.errorRetry += 1;
-              } else if (validGapSec !== null && validGapSec >= 60) {
-                if (betweenCacheUserInput || !prevCacheHadCalls || prevCacheHadBlockingTool) {
-                  cacheMissAttribution.idleOrWaitGap += 1;
-                } else {
-                  cacheMissAttribution.activeSlowGap += 1;
-                }
-              } else if (!prevCacheHadCalls && (betweenCacheSysMsg || betweenCacheUserInput)) {
-                cacheMissAttribution.asyncWakeupFast += 1;
+              const prevSameModelCtx = curModel ? lastCtxByModel.get(curModel) : void 0;
+              const isDualCacheDeltaSync = (prevCacheHadPlanSwitch || betweenCachePlanNotice) && prevSameModelCtx !== void 0 && prevSameModelCtx >= 1e4 && safeCacheTok >= prevSameModelCtx * 0.85;
+              if (isDualCacheDeltaSync) {
+                flushMissStreak();
+                cacheMissAttribution.orchestratorDeltaSync += 1;
               } else {
-                cacheMissAttribution.fastReplicaOrPrefixMiss += 1;
+                cacheMissAttribution.total += 1;
+                missStreak += 1;
+                if (missStreak > cacheMissAttribution.maxConsecutiveMisses) {
+                  cacheMissAttribution.maxConsecutiveMisses = missStreak;
+                }
+                if (prevCacheHadPlanSwitch || betweenCachePlanNotice) {
+                  cacheMissAttribution.planModeSwitch += 1;
+                } else if (prevCacheModel && curModel && prevCacheModel !== curModel) {
+                  cacheMissAttribution.modelSwitch += 1;
+                } else if (betweenCacheError) {
+                  cacheMissAttribution.errorRetry += 1;
+                } else if (validGapSec !== null && validGapSec >= 60) {
+                  if (betweenCacheUserInput || !prevCacheHadCalls || prevCacheHadBlockingTool) {
+                    cacheMissAttribution.idleOrWaitGap += 1;
+                  } else {
+                    cacheMissAttribution.activeSlowGap += 1;
+                  }
+                } else if (!prevCacheHadCalls && (betweenCacheSysMsg || betweenCacheUserInput)) {
+                  cacheMissAttribution.asyncWakeupFast += 1;
+                } else {
+                  cacheMissAttribution.fastReplicaOrPrefixMiss += 1;
+                }
               }
             } else {
               flushMissStreak();
@@ -1881,6 +1947,9 @@ function analyzeTranscriptSessions(sessions) {
           } else {
             flushMissStreak();
           }
+        }
+        if (curModel) {
+          lastCtxByModel.set(curModel, ctxTok);
         }
         prevCacheCtxTok = ctxTok;
         prevCachePlannerMs = tPlanner;
@@ -1951,6 +2020,7 @@ function analyzeTranscriptSessions(sessions) {
             if (cliInv && agyFastToolCalls[cliInv.tool] !== void 0) {
               const cliFastTool = cliInv.tool;
               agyFastToolCalls[cliFastTool] = (agyFastToolCalls[cliFastTool] ?? 0) + 1;
+              agyFastPluginBreakdown[extractAgyFastPluginFlavor(call, cmd)] += 1;
               agyCliCalls += 1;
               sessionFastCalls += 1;
               mcpCallsThisTurn += 1;
@@ -1961,7 +2031,11 @@ function analyzeTranscriptSessions(sessions) {
               agyCallsThisTurn.push({ callIdx, call, fastTool: cliFastTool });
               const rcInfo = cliFastTool === "run_checks" ? inspectCliRunChecks(cliInv.args) : void 0;
               if (rcInfo) {
-                if (rcInfo.isFullMode) runChecksFullModeCalls += 1;
+                if (rcInfo.isFullMode) {
+                  runChecksFullModeCalls += 1;
+                  if (rcInfo.fullKind === "build") runChecksBuildFullCalls += 1;
+                  else runChecksDiagnosticFullCalls += 1;
+                }
                 if (rcInfo.isSingleCommand) runChecksSingleCommandCalls += 1;
               }
               const cliOps = countCliLogicalOps(cliInv, rcInfo);
@@ -1979,6 +2053,7 @@ function analyzeTranscriptSessions(sessions) {
             const fastTool = extractAgyFastToolName(call);
             if (fastTool && agyFastToolCalls[fastTool] !== void 0) {
               agyFastToolCalls[fastTool] = (agyFastToolCalls[fastTool] ?? 0) + 1;
+              agyFastPluginBreakdown[extractAgyFastPluginFlavor(call)] += 1;
               if (name === "call_mcp_tool") {
                 agyLazyCalls += 1;
               } else {
@@ -1996,7 +2071,11 @@ function analyzeTranscriptSessions(sessions) {
               const inner = extractAgyFastInnerArgs(call);
               if (fastTool === "run_checks") {
                 const rcInfo = inspectMcpRunChecks(inner, corrupted);
-                if (rcInfo.isFullMode) runChecksFullModeCalls += 1;
+                if (rcInfo.isFullMode) {
+                  runChecksFullModeCalls += 1;
+                  if (rcInfo.fullKind === "build") runChecksBuildFullCalls += 1;
+                  else runChecksDiagnosticFullCalls += 1;
+                }
                 if (rcInfo.isSingleCommand) runChecksSingleCommandCalls += 1;
               }
               const ops = countMcpLogicalOps(fastTool, inner, corrupted);
@@ -2269,16 +2348,21 @@ function analyzeTranscriptSessions(sessions) {
     streamWaitSec: round2(streamWaitSec),
     toolExecTimeSec: round2(toolExecTimeSec),
     totalOutputTokens,
+    totalInputTokens,
+    totalCacheReadTokens,
     effectiveTps: activeTimeSec > 0 ? round2(timedOutputTokens / activeTimeSec) : 0,
     editFileCalls,
     redundantSameTurnEditFileCalls,
     runCommandCalls,
     readonlySearchRunCommandCalls,
     agyFastToolCalls,
+    agyFastPluginBreakdown,
     agyEagerCalls,
     agyLazyCalls,
     agyCliCalls,
     runChecksFullModeCalls,
+    runChecksBuildFullCalls,
+    runChecksDiagnosticFullCalls,
     runChecksSingleCommandCalls,
     mcpSpillCalls,
     agyTruncatedCalls,
@@ -2312,6 +2396,8 @@ function analyzeTranscriptSessions(sessions) {
     emptySummaryWithHiddenThinkingRatio: emptyThinkingSummaryTurns > 0 ? emptySummaryWithHidden200Turns / emptyThinkingSummaryTurns : 0,
     soloUiProgressTurns,
     avgCacheHitRate: cacheHitCount > 0 ? cacheHitSum / cacheHitCount : 0,
+    weightedCacheHitRate: totalInputTokens + totalCacheReadTokens > 0 ? totalCacheReadTokens / (totalInputTokens + totalCacheReadTokens) : 0,
+    modelTokenBreakdown,
     over60sGapRatio: turnGapsTotal > 0 ? turnGapsOver60s / turnGapsTotal : 0,
     longSse60sTurns,
     longSse120sTurns,
@@ -2657,6 +2743,13 @@ function formatRunChecksHygieneCell(m) {
   if (rc === 0) return "-";
   return `${m.runChecksFullModeCalls}/${rc} (${pct(m.runChecksFullModeCalls / rc)}) / ${m.runChecksSingleCommandCalls}/${rc} (${pct(m.runChecksSingleCommandCalls / rc)})`;
 }
+function formatModelBreakdownCell(m) {
+  const entries = Object.entries(m.modelTokenBreakdown);
+  if (entries.length < 2) return null;
+  return entries.sort((a, b) => b[1].turns - a[1].turns).slice(0, 4).map(
+    ([model, s]) => `${model}:${s.turns}T(in:${Math.round(s.inputTokens / 1e3)}k,ca:${Math.round(s.cacheReadTokens / 1e3)}k,out:${Math.round(s.outputTokens / 1e3)}k)`
+  ).join("; ");
+}
 function formatLogicalOpsCell(m) {
   const fastTotal = Object.values(m.agyFastToolCalls).reduce((a, b) => a + b, 0);
   return fastTotal > 0 ? `${m.totalLogicalOps} (agy-fast: ${m.agyFastLogicalOps}, ${m.avgAgyFastPacking.toFixed(2)}x avg)` : `${m.totalLogicalOps}`;
@@ -2667,6 +2760,8 @@ function formatMetricsMarkdown(m) {
   const editRedundancy = m.editFileCalls > 0 ? pct(m.redundantSameTurnEditFileCalls / m.editFileCalls) : "0.0%";
   const readonlyShellRatio = m.runCommandCalls > 0 ? pct(m.readonlySearchRunCommandCalls / m.runCommandCalls) : "0.0%";
   const multimodalCell = m.mediaLoadedCount > 0 ? `${m.multimodalHighCtxTurns} (tool:${m.multimodalHighCtxToolTurns}, user-only:${m.multimodalHighCtxUserOnlyTurns}; ${m.mediaLoadedCount} media: user:${m.userMediaCount}, tool:${m.toolMediaCount})` : `${m.multimodalHighCtxTurns} (${m.mediaLoadedCount} media)`;
+  const modelBreakdownCell = formatModelBreakdownCell(m);
+  const pluginFlavorSuffix = m.agyFastPluginBreakdown.neo > 0 && m.agyFastPluginBreakdown.legacy > 0 ? `; neo:${m.agyFastPluginBreakdown.neo}, legacy:${m.agyFastPluginBreakdown.legacy}` : "";
   return [
     "# agy-fast Transcript Benchmark",
     "",
@@ -2701,13 +2796,18 @@ function formatMetricsMarkdown(m) {
     ] : [],
     ...m.soloUiProgressTurns > 0 ? [`| Solo UI-progress turns (update_focus/update_steps) | ${m.soloUiProgressTurns} |`] : [],
     `| Average Prompt Cache hit rate | ${pct(m.avgCacheHitRate)} |`,
+    `| Weighted Prompt Cache hit rate (raw tokens) | ${pct(m.weightedCacheHitRate)} (in:${m.totalInputTokens.toLocaleString("en-US")}, cache:${m.totalCacheReadTokens.toLocaleString("en-US")}, out:${m.totalOutputTokens.toLocaleString("en-US")}) |`,
+    ...modelBreakdownCell ? [`| Model token breakdown | ${modelBreakdownCell} |`] : [],
     `| Turn gaps > 60s | ${pct(m.over60sGapRatio)} |`,
     ...m.longSse60sTurns > 0 ? [`| Long SSE turns (>=60s / >=120s) | ${m.longSse60sTurns} / ${m.longSse120sTurns} |`] : [],
     ...m.networkErrorCount > 0 ? [`| Network/SSE disconnect errors | ${m.networkErrorCount} |`] : [],
     ...formatCacheMissRows(m.cacheMissAttribution),
-    `| agy-fast tool calls | ${fastTotal} (search:${m.agyFastToolCalls.batch_search}, edit:${m.agyFastToolCalls.apply_edits}, slice:${m.agyFastToolCalls.read_slices}, outline:${m.agyFastToolCalls.quick_outline ?? 0}, check:${rcTotal}; eager:${m.agyEagerCalls}, lazy:${m.agyLazyCalls}${m.agyCliCalls > 0 ? `, cli:${m.agyCliCalls}` : ""}) |`,
+    `| agy-fast tool calls | ${fastTotal} (search:${m.agyFastToolCalls.batch_search}, edit:${m.agyFastToolCalls.apply_edits}, slice:${m.agyFastToolCalls.read_slices}, outline:${m.agyFastToolCalls.quick_outline ?? 0}, check:${rcTotal}; eager:${m.agyEagerCalls}, lazy:${m.agyLazyCalls}${m.agyCliCalls > 0 ? `, cli:${m.agyCliCalls}` : ""}${pluginFlavorSuffix}) |`,
     `| agy-fast health (spills / budget-truncs / max-results / errs / verify-fails) | ${m.mcpSpillCalls} / ${m.agyTruncatedCalls} / ${m.agyMaxResultsCappedCalls} / ${m.agyErrorCalls} / ${m.agyVerifyFailedCalls} |`,
     ...rcTotal > 0 ? [`| run_checks hygiene (full-mode / single-cmd) | ${formatRunChecksHygieneCell(m)} |`] : [],
+    ...rcTotal > 0 && m.runChecksFullModeCalls > 0 ? [
+      `| run_checks full-mode split (build / diagnostic) | ${m.runChecksBuildFullCalls} / ${m.runChecksDiagnosticFullCalls} |`
+    ] : [],
     ...m.agyUnpairedResultCalls > 0 ? [`| agy-fast unpaired results | ${m.agyUnpairedResultCalls} |`] : [],
     ...m.agyCorruptedArgCalls > 0 ? [
       `| agy-fast corrupted-arg calls | ${m.agyCorruptedArgCalls} (wasted ${m.agyCorruptedArgWastedSec.toFixed(1)}s, ${m.agyCorruptedArgWastedOutTokens.toLocaleString("en-US")} out tok) |`
@@ -2721,9 +2821,10 @@ function formatMetricsMarkdown(m) {
 }
 function formatCacheMissRows(a) {
   const rows = [];
-  if (a.total > 0 || a.compactionResets > 0 || a.contextDilutionTurns > 0) {
+  if (a.total > 0 || a.compactionResets > 0 || a.contextDilutionTurns > 0 || a.orchestratorDeltaSync > 0) {
     const extras = [];
     if (a.modelSwitch > 0) extras.push(`model:${a.modelSwitch}`);
+    if (a.orchestratorDeltaSync > 0) extras.push(`orch-sync:${a.orchestratorDeltaSync}`);
     if (a.compactionResets > 0) extras.push(`compact:${a.compactionResets}`);
     if (a.contextDilutionTurns > 0) extras.push(`dilute:${a.contextDilutionTurns}`);
     const extraSuffix = extras.length > 0 ? `; ${extras.join(", ")}` : "";

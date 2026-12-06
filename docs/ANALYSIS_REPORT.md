@@ -152,7 +152,7 @@ To verify whether MCP tool declarations, `SessionStart` snapshots, or parallel m
 | Next turn `T+1` after image (`<150k` / `>=150k`) | 157 / 99 | 96.2% / 98.2% | 90.4% / 96.9% | 70.7% / 99.0% *(>=98%)* | 4.5% / 0.0% | 1.3% / 1.0% | 18.0 s / 22.0 s *(P50)* |
 
 - **Deterministic intra-session alignment:** `agy-fast` registers its 5 tools in fixed order with zero dynamic fields, and `SessionStart` injects strictly once at `step_index: 1` (after `USER_INPUT`), achieving **99.1%** overall prefix alignment (**100.0%** on parallel image + text turns).
-- **Real backend multimodal tail & TTL compounding:** Parallel image + text entry doubles median turn time (`19–26 s`, `P90 74–125 s`), `T+1` occasionally drops a `2,048`-token KV quantization block (`4.5%` partial `<90%` breaks at `<150k`), and across *all* inter-turn gaps at `>=150k` context, post-image turns experience nearly **2×** the zero-cache miss rate of pure text (`6.0%` across `4,189` turns vs. `3.2%` across `12,233` turns), including multi-turn sustained `0`-cache collapse in bulk `>180k` media sessions. This data directly grounds the tiered threshold (`<150k` allows direct UI screenshots; `>=150k` or bulk media delegates to text-only subagents, with `.agents/handoff.md` phase handoff recommended before long coding).
+- **Real backend multimodal tail & TTL compounding:** Parallel image + text entry doubles median turn time (`19–26 s`, `P90 74–125 s`), `T+1` occasionally drops a `2,048`-token KV quantization block (`4.5%` partial `<90%` breaks at `<150k`), and across *all* inter-turn gaps at `>=150k` context, post-image turns experience nearly **2×** the zero-cache miss rate of pure text (`6.0%` across `4,189` turns vs. `3.2%` across `12,233` turns), including multi-turn sustained `0`-cache collapse in bulk `>180k` media sessions. This data directly grounds the 2-phase visual workflow (`<150k` allows direct `Neon` `read_file` checks; `>=150k` or post-build UI checks use a 2-phase `.agents/handoff.md` / App `Fork` audit so Turn 1 `Neon` Plan Mode inspects media cleanly without subagent downgrade).
 
 ---
 
@@ -163,7 +163,7 @@ To verify whether MCP tool declarations, `SessionStart` snapshots, or parallel m
 `agy-fast` strictly respects Antigravity's official usage policies and plugin specification:
 - Does **not** bypass, disable, or intercept any built-in safety monitor.
 - Does **not** patch client binaries or application packages.
-- Uses only standard documented extension interfaces: `plugin.json`, `mcp_config.json` (local Stdio MCP server), `hooks.json` (`SessionStart` only), and `rules/AGENTS.md`.
+- Uses only standard documented extension interfaces: `plugin.json`, `mcp_config.json` (local Stdio MCP server), `hooks.json` (`SessionStart` + Planner-only `PreInvocation` context guard), and `rules/AGENTS.md`.
 
 ### 4.2 Mapping Problems to Solutions
 
@@ -174,7 +174,7 @@ To verify whether MCP tool declarations, `SessionStart` snapshots, or parallel m
 | Finding 5: `read_file` accounts for 81.9% of returned context bytes | **`quick_outline` & `read_slices` (MCP tools 3 & 4)** | Extracts multi-language symbol outlines across 15 formats (TS/JS, HTML/Vue/Svelte, CSS/SCSS/Less, Python, Godot GDScript, Go, Rust, C/C++/Java/Kotlin/C#/Swift, Shell, Markdown, JSON/YAML) for up to 40 files per call (`quick_outline` uses a flat `paths` array; `read_slices` also piggybacks tiny targeted slices under `<=8.8 KB`). Keeps parallel built-in `read_file` for `1–2` files (`<=800` lines) and known line ranges where the local allowlist is already ~7 ms (`46 KB/call`). |
 | Findings 2, 4, 6: Sequential check commands and verbose pass logs | **`run_checks` (MCP tool 5)** | Executes up to 12 independent build/typecheck/lint/test commands concurrently with bounded concurrency, shared timeout budgets, ANSI stripping, Windows wrapper unwrapping, 1-line pass summaries in `compact` mode, and Head-Tail error folding on failure. |
 | Finding 4: 49.2 s average cold-start exploration in turns 1–3 | **`SessionStart` snapshot hook** | Runs once at session start (~35–50 ms) to inject a <=1.5 KB repository snapshot (git branch, uncommitted changes, last 3 commits, 2-level layout, detected project scripts). Positioned at session start so prompt caching reuses it on every turn. Zero per-tool hooks (`PreToolUse`/`PostToolUse`). |
-| Findings 1, 4: Excess turns and lazy-loaded MCP schema-read overhead | **5 compact tools (`4` core eager + `1` lazy) + lean `AGENTS.md` + on-demand `skills/`** | Exposes 5 compact composite tools (`<=1280 B` per-tool schema under `agy-fast-neo_fast`, defaulting to `core` `4` eager + lazy `read_slices` + `instructions.md`), keeping `rules/AGENTS.md` lean (`~2.7 KB`) while offloading lazy/CLI/handoff/visual workflows to on-demand `skills/`. |
+| Findings 1, 4: Excess turns and lazy-loaded MCP schema-read overhead | **5 compact tools (`4` core eager + `1` lazy) + lean `AGENTS.md` + on-demand `skills/`** | Exposes 5 compact composite tools (`<=1280 B` per-tool schema under `agy-fast-neo_fast`, defaulting to `core` `4` eager + lazy `read_slices` + `instructions.md`), keeping `rules/AGENTS.md` lean (`~2.4 KB`) while offloading lazy/CLI/handoff/visual workflows to on-demand `skills/`. |
 
 ### 4.3 Runtime and Distribution Design
 

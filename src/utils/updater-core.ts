@@ -21,6 +21,7 @@ export const UPDATER_RUNTIME_FILES = [
   "assets/logo.svg",
   "dist/mcp-server.mjs",
   "dist/session-start.mjs",
+  "dist/pre-invocation.mjs",
   "dist/benchmark.mjs",
   "dist/updater.mjs",
   "scripts/install.mjs",
@@ -213,7 +214,8 @@ export function getUpdaterPaths(
   env: NodeJS.ProcessEnv = process.env,
   pluginDir?: string,
 ): UpdaterPaths {
-  const custom = env.AGY_FAST_CACHE_DIR?.trim();
+  const custom =
+    env.AGY_FAST_NEO_CACHE_DIR?.trim() || env.AGY_FAST_CACHE_DIR?.trim();
   const cacheDir = custom
     ? path.resolve(custom)
     : path.join(getHomeDir(env), ".gemini", "cache", "agy-fast-neo");
@@ -417,13 +419,14 @@ function isChecksumsRequired(env: NodeJS.ProcessEnv = process.env): boolean {
   let raw: string | undefined;
   if (process.platform === "win32") {
     for (const [key, value] of Object.entries(env)) {
-      if (key.toUpperCase() === "AGY_FAST_REQUIRE_CHECKSUMS") {
+      const upper = key.toUpperCase();
+      if (upper === "AGY_FAST_NEO_REQUIRE_CHECKSUMS" || upper === "AGY_FAST_REQUIRE_CHECKSUMS") {
         raw = value;
-        break;
+        if (upper === "AGY_FAST_NEO_REQUIRE_CHECKSUMS") break;
       }
     }
   } else {
-    raw = env.AGY_FAST_REQUIRE_CHECKSUMS;
+    raw = env.AGY_FAST_NEO_REQUIRE_CHECKSUMS ?? env.AGY_FAST_REQUIRE_CHECKSUMS;
   }
   const norm = (raw ?? "").trim().toLowerCase();
   return norm === "1" || norm === "true" || norm === "yes" || norm === "on";
@@ -810,11 +813,17 @@ export async function resolveUpdaterSettings(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<ResolvedUpdaterSettings> {
   const cfg = await readUpdaterConfig(env);
-  const envMode = parseAutoUpdateMode(env.AGY_FAST_AUTO_UPDATE);
+  const envMode = parseAutoUpdateMode(
+    env.AGY_FAST_NEO_AUTO_UPDATE ?? env.AGY_FAST_AUTO_UPDATE,
+  );
   const cfgMode = parseAutoUpdateMode(cfg.autoUpdate);
   const mode: AutoUpdateMode = envMode ?? cfgMode ?? "notify";
 
-  const envHours = Number.parseFloat(env.AGY_FAST_UPDATE_INTERVAL_HOURS ?? "");
+  const envHours = Number.parseFloat(
+    env.AGY_FAST_NEO_UPDATE_INTERVAL_HOURS ??
+      env.AGY_FAST_UPDATE_INTERVAL_HOURS ??
+      "",
+  );
   const rawHours =
     Number.isFinite(envHours) && envHours >= 0.01
       ? envHours
@@ -823,16 +832,23 @@ export async function resolveUpdaterSettings(
         : DEFAULT_CHECK_INTERVAL_HOURS;
   const checkIntervalHours = Math.max(0.01, Math.min(24 * 30, rawHours));
 
-  const envChan = parseUpdateChannel(env.AGY_FAST_UPDATE_CHANNEL);
+  const envChan = parseUpdateChannel(
+    env.AGY_FAST_NEO_UPDATE_CHANNEL ?? env.AGY_FAST_UPDATE_CHANNEL,
+  );
   const cfgChan = parseUpdateChannel(cfg.channel);
   const channel: UpdateChannel = envChan ?? cfgChan ?? "release";
 
-  const envToolLoading = parseToolLoadingMode(env.AGY_FAST_TOOL_LOADING);
+  const envToolLoading = parseToolLoadingMode(
+    env.AGY_FAST_NEO_TOOL_LOADING ?? env.AGY_FAST_TOOL_LOADING,
+  );
   const cfgToolLoading = parseToolLoadingMode(cfg.toolLoading);
   const toolLoading: ToolLoadingMode = envToolLoading ?? cfgToolLoading ?? "core";
 
   const repoUrl =
-    env.AGY_FAST_REPO?.trim() || cfg.repoUrl?.trim() || DEFAULT_REPO_URL;
+    env.AGY_FAST_NEO_REPO?.trim() ||
+    env.AGY_FAST_REPO?.trim() ||
+    cfg.repoUrl?.trim() ||
+    DEFAULT_REPO_URL;
 
   return {
     mode,
@@ -891,7 +907,7 @@ export async function consumeSnapshotUpdateNotice(
     await writeUpdateState({ notifiedAppliedVersion: currentVersion }, env, pluginDir).catch(
       () => {},
     );
-    return `[agy-fast] Auto-updated v${state.lastAppliedFrom} -> v${currentVersion} (rules/hooks active now; reload Desktop/IDE window if MCP was already running).`;
+    return `[agy-fast-neo] Auto-updated v${state.lastAppliedFrom} -> v${currentVersion} (rules/hooks active now; reload Desktop/IDE window if MCP was already running).`;
   }
 
   const installerPath = path.join(pluginDir, "scripts", "install.mjs");
@@ -920,9 +936,9 @@ export async function consumeSnapshotUpdateNotice(
     const reason = state.availableReason ? ` (${state.availableReason})` : "";
     const urlSuffix = state.availableReleaseUrl ? ` | ${state.availableReleaseUrl}` : "";
     if (isManualInstall) {
-      return `[agy-fast] Update available: v${currentVersion} -> v${ver}${reason}. Pull & build in repo, or skip: node "${installerPath}" update --skip-version ${ver}${urlSuffix}`;
+      return `[agy-fast-neo] Update available: v${currentVersion} -> v${ver}${reason}. Pull & build in repo, or skip: node "${installerPath}" update --skip-version ${ver}${urlSuffix}`;
     }
-    return `[agy-fast] Update available: v${currentVersion} -> v${ver}${reason}. Run: node "${installerPath}" update --prompt (or --skip-version ${ver})${urlSuffix}`;
+    return `[agy-fast-neo] Update available: v${currentVersion} -> v${ver}${reason}. Run: node "${installerPath}" update --prompt (or --skip-version ${ver})${urlSuffix}`;
   }
 
   // 3. Main-channel commit update available -> announce once per commit
@@ -942,9 +958,9 @@ export async function consumeSnapshotUpdateNotice(
     const reason = state.availableReason ? ` (${state.availableReason})` : "";
     const urlSuffix = state.availableReleaseUrl ? ` | ${state.availableReleaseUrl}` : "";
     if (isManualInstall) {
-      return `[agy-fast] Update available on ${refLabel} (${shortSha})${reason}. Pull & build in repo.${urlSuffix}`;
+      return `[agy-fast-neo] Update available on ${refLabel} (${shortSha})${reason}. Pull & build in repo.${urlSuffix}`;
     }
-    return `[agy-fast] Update available on ${refLabel} (${shortSha})${reason}. Run: node "${installerPath}" update --prompt${urlSuffix}`;
+    return `[agy-fast-neo] Update available on ${refLabel} (${shortSha})${reason}. Run: node "${installerPath}" update --prompt${urlSuffix}`;
   }
 
   return null;
@@ -1313,6 +1329,7 @@ export async function verifyStagedPlugin(stagingDir: string): Promise<{
   // Live MCP handshake smoke test on staged bundle before replacing live files
   const mcpPath = path.join(stagingDir, "dist", "mcp-server.mjs");
   const cleanMcpEnv = { ...process.env };
+  delete cleanMcpEnv.AGY_FAST_NEO_TOOLS;
   delete cleanMcpEnv.AGY_FAST_TOOLS;
   const smokeOk = await new Promise<boolean>((resolve) => {
     const child = spawn(process.execPath, [mcpPath], {
@@ -1605,7 +1622,7 @@ export async function runPluginUpdate(
         compareUrl,
         publishedAt: remote.publishedAt,
         installKind,
-        message: `agy-fast v${currentVersion} is already up to date.`,
+        message: `agy-fast-neo v${currentVersion} is already up to date.`,
       };
     }
 
@@ -1848,7 +1865,7 @@ export async function runPluginUpdate(
         checksumVerified,
         publishedAt: remote.publishedAt,
         installKind,
-        message: `agy-fast v${currentVersion} is already up to date.`,
+        message: `agy-fast-neo v${currentVersion} is already up to date.`,
       };
     }
 
@@ -1919,7 +1936,7 @@ export async function runPluginUpdate(
       checksumVerified,
       publishedAt: remote.publishedAt,
       installKind,
-      message: `Updated agy-fast v${currentVersion} -> v${stagedCheck.version} (${installKind}${checksumVerified ? ", SHA-256 verified" : ""}).`,
+      message: `Updated agy-fast-neo v${currentVersion} -> v${stagedCheck.version} (${installKind}${checksumVerified ? ", SHA-256 verified" : ""}).`,
     };
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err);

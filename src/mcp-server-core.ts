@@ -25,7 +25,7 @@ import {
   isFullAbsolutePath,
 } from "./utils/session-workspace.js";
 
-const SERVER_VERSION = "0.3.5";
+const SERVER_VERSION = "1.0.0";
 const DEFAULT_PLUGIN_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "..",
@@ -237,10 +237,14 @@ export function parseMcpServerCliArgs(
     };
   }
   if (tools === undefined) {
-    const envTools = env.AGY_FAST_TOOLS?.trim();
+    const envTools =
+      env.AGY_FAST_NEO_TOOLS?.trim() || env.AGY_FAST_TOOLS?.trim();
     if (envTools) {
+      const envName = env.AGY_FAST_NEO_TOOLS?.trim()
+        ? "AGY_FAST_NEO_TOOLS"
+        : "AGY_FAST_TOOLS";
       try {
-        tools = parseToolFilter(envTools, "AGY_FAST_TOOLS");
+        tools = parseToolFilter(envTools, envName);
       } catch (err) {
         return {
           ok: false,
@@ -283,9 +287,9 @@ export function printMcpServerHelp(): void {
       "Options:",
       "  --tools <list>",
       "      Comma-separated subset of MCP tools to expose",
-      `      (valid: ${ALL_MCP_TOOLS.join(", ")}; env: AGY_FAST_TOOLS).`,
+      `      (valid: ${ALL_MCP_TOOLS.join(", ")}; env: AGY_FAST_NEO_TOOLS / AGY_FAST_TOOLS).`,
       "  --schema-compat <standard|minimal>",
-      "      Schema keyword profile for tools/list (env: AGY_FAST_SCHEMA_COMPAT).",
+      "      Schema keyword profile for tools/list (env: AGY_FAST_NEO_SCHEMA_COMPAT / AGY_FAST_SCHEMA_COMPAT).",
       "      'minimal' strips constraint/annotation keywords (minimum/maximum/minItems/maxItems/additionalProperties/default)",
       "      for strict JSON Schema subset hosts while keeping all runtime checks intact.",
       "  -h, --help",
@@ -586,7 +590,9 @@ export function createAgyFastServer(
     !selectedTools || selectedTools.has(name);
   const schemaCompat: SchemaCompatMode =
     options.schemaCompat ??
-    parseSchemaCompatMode(env.AGY_FAST_SCHEMA_COMPAT) ??
+    parseSchemaCompatMode(
+      env.AGY_FAST_NEO_SCHEMA_COMPAT || env.AGY_FAST_SCHEMA_COMPAT,
+    ) ??
     "standard";
   const applySchemaCompat = (def: McpToolDefinition): McpToolDefinition =>
     schemaCompat === "minimal"
@@ -878,7 +884,7 @@ export function createAgyFastServer(
     applySchemaCompat({
       name: "run_checks",
       description:
-        `Batch >=2 independent non-interactive shell cmds concurrently (1 lightweight cmd -> run_command). compact (def): 1-line pass summary + failures; full: passing stdout. Def: concurrency=4 (1..8), timeoutSec=60, maxChars=8000 (8800B max). Shared ${MCP_CALL_BUDGET_SEC}s budget (agy drops 180s). command.cwd overrides; name labels. Abs cwd if no roots/list.`,
+        `Batch >=2 independent non-interactive shell cmds concurrently (1 lightweight cmd -> run_command). Omit outputMode (defaults compact: 1-line pass summary + failures); pass "full" ONLY when exit-0 stdout is needed. Def: concurrency=4 (1..8), timeoutSec=60, maxChars=8000 (8800B max). Shared ${MCP_CALL_BUDGET_SEC}s budget (agy drops 180s). command.cwd overrides; name labels. Abs cwd if no roots/list.`,
       inputSchema: {
         type: "object",
         properties: {

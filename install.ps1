@@ -178,9 +178,9 @@ $__agyFastState = @{ ExitCode = 0 }
     return
   }
 
-  $repoUrl = if (-not [string]::IsNullOrWhiteSpace($env:AGY_FAST_REPO)) { $env:AGY_FAST_REPO.Trim() } else { $defaultRepo }
+  $repoUrl = if (-not [string]::IsNullOrWhiteSpace($env:AGY_FAST_NEO_REPO)) { $env:AGY_FAST_NEO_REPO.Trim() } elseif (-not [string]::IsNullOrWhiteSpace($env:AGY_FAST_REPO)) { $env:AGY_FAST_REPO.Trim() } else { $defaultRepo }
   if ($repoUrl.StartsWith("-")) {
-    Write-Error "Invalid AGY_FAST_REPO value: repository URL must not start with '-'." -ErrorAction Continue
+    Write-Error "Invalid AGY_FAST_NEO_REPO / AGY_FAST_REPO value: repository URL must not start with '-'." -ErrorAction Continue
     $State.ExitCode = 1
     return
   }
@@ -193,7 +193,7 @@ $__agyFastState = @{ ExitCode = 0 }
 
   $tmpClone = Join-Path ([System.IO.Path]::GetTempPath()) ("agy-fast-install-" + [System.Guid]::NewGuid().ToString("N"))
   try {
-    Write-Host "Cloning agy-fast from $repoUrl..."
+    Write-Host "Cloning agy-fast-neo from $repoUrl..."
     $savedEap = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
     try {

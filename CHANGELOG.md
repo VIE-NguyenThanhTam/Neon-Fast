@@ -5,6 +5,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [1.0.0] - 2026-12-07
+
+### Neon Fast 1.0 — Orchestrator Alignment, Exact UI Context Guard & Cleanup
+
+- **Orchestrator (`Planner + Executor`) & standalone alignment (`rules/AGENTS.md`, `skills/agy-fast-neo-visual-verify/SKILL.md`, `skills/agy-fast-neo-handoff/SKILL.md`, `skills/agy-fast-neo-swarm-cli/SKILL.md`)**
+  - Clarified exact empirical subagent routing (`Executor` `inherit` -> `Hydrogen`; `Model: "pro"` -> `Hydrogen-tiered`) and replaced visual subagent delegation with direct `Neon` `read_file` inspection and the 2-phase Turn 1 Plan Mode visual audit workflow via `.agents/handoff.md` or App `Fork` (keeping `/swarm` with `@verifier` pinned to `Neon` as the parallel option).
+  - Aligned `rules/AGENTS.md` (`~2.6 KB`) and skills with Antigravity's official bidirectional Orchestrator loop (`Neon`/`Carbon`/`Opus` planners + `Hydrogen`/`Neon`/`Sonnet` executors, 4 thinking levels `Low`/`Medium`/`High`/`Extra`, explicit re-plan triggers, Executor-delegated `.agents/handoff.md` writes via `exit_plan_mode`, and lean Plan Mode `<=200L` / `research` budget to avoid doubling uncached input on `Hydrogen`), removed CLI-only `/effort` noise, and documented `CLI /rewind` vs. App `Undo` and `/btw` caveats.
+- **Universal Planner-only `PreInvocation` context watermark hook (`src/utils/context-guard.ts`, `src/pre-invocation.ts`, `hooks.json`, `scripts/build.mjs`, `.github/workflows/release.yml`)**
+  - Added a `<2 ms` fail-open `PreInvocation` hook matching Antigravity's exact Context Window formula (`input_tokens + cache_read_tokens + output_tokens`), using `planState`, persisted `lastPlanState`, `256 KB` head-probe Orchestrator detection, `[plan review due]` recognition, stepwise tail expansion (`64 KB -> 256 KB -> 512 KB`, handling `>64 KB` last lines), and `isExecutorModel` (`Hydrogen`, `Neon Low`, `Sonnet`) gating across `>512 KB` Executor streaks to inject one-shot `[agy-fast context]` notices at `280K/512K` (`~55%`) and `410K` (`~80%`) strictly on Planner turns (delegating `.agents/handoff.md` to Executor via `exit_plan_mode` in Orchestrator) and on standalone `Neon`/`Carbon`/`Hydrogen` sessions, while excluding `-tiered` subagents, firing cleanly on multi-turn `invocationNum === 0`, and resetting cleanly post-compaction (`< 0.65 * lastCtx` and `< 0.85 * warnTokens`).
+- **Accurate Orchestrator & token-weighted metrics (`src/benchmark-core.ts`)**
+  - Added `weightedCacheHitRate` + raw `totalInputTokens`, `totalCacheReadTokens`, and `totalOutputTokens` totals, `orchestratorDeltaSync` (`orch-sync`) dual-cache detection (`lastCtxByModel`), `agyFastPluginBreakdown` (`neo` vs `legacy`), `runChecksBuildFullCalls` vs `runChecksDiagnosticFullCalls`, and per-model `modelTokenBreakdown`.
+- **Installer, schema, cleanup & brand fixes (`plugin.json`, `src/mcp-server-core.ts`, `src/tools/apply-edits.ts`, `src/utils/snapshot.ts`, `scripts/install.mjs`, `scripts/build.mjs`, `install.sh`, `install.ps1`, `src/utils/updater-core.ts`, `src/updater.ts`, `src/cli-runner.ts`, `src/utils/host-compat.ts`, `src/utils/spill.ts`, `assets/architecture-*.svg`, `README.md`, `docs/ANALYSIS_REPORT.md`, `SECURITY.md`)**
+  - Added `$schema` to `plugin.json`, fixed `doctor` `ok` check to require `missingSkills.length === 0` and live `PreInvocation` smoke check, added legacy `agy-fast` side-by-side `Legacy sync : CONFLICT` detection and `20,000`-token Rules/Customizations budget reporting, updated `detectActiveHandoffFile` to prefer newest `mtimeMs` (with priority tie-break), updated `run_checks` description to state `Omit outputMode (defaults compact)` explicitly, added `AGY_FAST_NEO_*` env fallbacks (including `AGY_FAST_NEO_REPO`, `AGY_FAST_NEO_ALLOW_OUTSIDE_CWD`, & `AGY_FAST_NEO_SCHEMA_COMPAT`), updated architecture SVGs and `README.md` / `docs/ANALYSIS_REPORT.md` / `SECURITY.md`, and removed unrelated upstream Glama/Docker/promo artifacts (`glama.json`, `Dockerfile`, `.dockerignore`, `assets/demo-before-after.gif`, `assets/social-preview.png`) and README proxy/Star-History clutter.
+
+---
+
 ## [0.3.5] - 2026-12-05
 
 ### Context Engineering & Neon Optimization

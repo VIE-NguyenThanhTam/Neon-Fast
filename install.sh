@@ -71,7 +71,7 @@ if [ "${HAS_SUBCMD}" -eq 1 ] && [ "${1:-}" != "install" ] && [ -n "${DEFAULT_TAR
 fi
 
 # Remote clone mode when executed via pipe (e.g. curl -fsSL ... | sh)
-REPO_URL="${AGY_FAST_REPO:-${DEFAULT_REPO}}"
+REPO_URL="${AGY_FAST_NEO_REPO:-${AGY_FAST_REPO:-${DEFAULT_REPO}}}"
 
 if ! command -v git >/dev/null 2>&1; then
   echo "Error: git is required for remote installation." >&2

@@ -62,7 +62,7 @@
       <path d="M19.4 15.3L21.9 19.7C22.3 20.4 21.8 21.2 21.0 21.2H16.6C16.1 21.2 15.7 20.9 15.5 20.5L14.5 17.1L19.4 15.3Z" fill="#1A88FF" />
       <circle cx="10.8" cy="19.3" r="1.9" fill="#1A88FF" />
     </g>
-    <text x="36" y="18" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif" font-size="15" font-weight="700" letter-spacing="-0.01em" fill="#F1F5F9">agy-fast  ·  Hybrid Execution Architecture</text>
+    <text x="36" y="18" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif" font-size="15" font-weight="700" letter-spacing="-0.01em" fill="#F1F5F9">Neon Fast · Hybrid Execution Architecture</text>
   </g>
   
     <g>
@@ -100,8 +100,8 @@
       <rect x="842" y="77" width="116" height="22" rx="11" fill="#0C2847" stroke="#256396" stroke-width="1" />
       <text x="900" y="91.7" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="600" fill="#7DD3FC">0 schema turns</text>
     </g>
-    <text x="530" y="119" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif" font-size="11.5" font-weight="500" fill="#CBD5E1">Inlined 5-tool schemas · eager direct MCP dispatch</text>
-    <text x="530" y="136" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif" font-size="10.8" fill="#94A3B8">Smart batching · &gt;150k image isolation · corrupt-arg fallback</text>
+    <text x="530" y="119" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif" font-size="11.5" font-weight="500" fill="#CBD5E1">4 core eager + 1 lazy · 3 on-demand skills</text>
+    <text x="530" y="136" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif" font-size="10.8" fill="#94A3B8">Orchestrator Neon+Hydro · Direct vision · 512K guard</text>
   </g>
 
   <!-- Clean Orthogonal Routing Fork (Router -> Left MCP Lane & Right Native Lane) -->
@@ -152,7 +152,7 @@
       <rect x="481" y="264" width="100" height="21" rx="10.5" fill="#0C2847" stroke="#256396" stroke-width="1" />
       <text x="531" y="278.2" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="600" fill="#7DD3FC">≤40 outlines</text>
     </g>
-      <text x="341" y="306" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif" font-size="11.1" font-weight="500" fill="#CBD5E1">14-format maps + read_slices (TS/Py/GD…)</text>
+      <text x="341" y="306" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif" font-size="11.1" font-weight="500" fill="#CBD5E1">15-format maps (+ lazy read_slices)</text>
       <text x="341" y="325" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif" font-size="10.5" fill="#94A3B8">Exact line spans · avoids blind full reads</text>
     </g>
   
@@ -209,7 +209,7 @@
       <text x="895" y="278.2" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="600" fill="#4ADE80">~7 ms · 46 KB</text>
     </g>
     <text x="717" y="306" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif" font-size="11.2" font-weight="500" fill="#CBD5E1">Locally allowlisted parallel reads</text>
-    <text x="717" y="325" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif" font-size="10.5" fill="#94A3B8">Small files (&lt;300L) &amp; outlined slices</text>
+    <text x="717" y="325" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif" font-size="10.5" fill="#94A3B8">Small files (&lt;=800L) &amp; outlined slices</text>
   </g>
 
   <!-- Right Card 2: Native UI & Safety Intact -->

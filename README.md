@@ -6,7 +6,7 @@
   <img src="assets/logo.svg" alt="agy-fast logo" width="80" />
 </picture>
 
-# agy-fast Neo
+# Neon Fast
 
 **Latency, Token-Quota & Tool-Call Accelerator Plugin for Google Antigravity**
 
@@ -17,47 +17,43 @@
 [![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-64748B?style=flat-square&labelColor=0F172A)](#quick-start)
 [![MIT License](https://img.shields.io/badge/license-MIT-22C55E?style=flat-square&labelColor=0F172A)](LICENSE)
 
-English · [Tiếng Việt](#cập-nhật-mới-ở-agy-fast-neo-v035--tiếng-việt) · [Quick Start](#quick-start) · [Benchmarks](#real-world-benchmarks) · [MCP Tools](#the-5-mcp-tools) · [Analysis Report](docs/ANALYSIS_REPORT.md) · [Safety Review Analysis](docs/SAFETY_MONITOR_ANALYSIS.md) · [Changelog](CHANGELOG.md)
+English · [Tiếng Việt](#cập-nhật-mới-ở-neon-fast-v100--tiếng-việt) · [Quick Start](#quick-start) · [Benchmarks](#real-world-benchmarks) · [MCP Tools](#the-5-mcp-tools) · [Analysis Report](docs/ANALYSIS_REPORT.md) · [Safety Review Analysis](docs/SAFETY_MONITOR_ANALYSIS.md) · [Changelog](CHANGELOG.md)
 
 </div>
 
 <br />
 
-**`agy-fast Neo`** *(plugin ID: `agy-fast-neo`)* is the Gemini 4 Neon-optimized edition of **`agy-fast`** — a zero-dependency, policy-compliant local [MCP](https://modelcontextprotocol.io/) plugin for **Google Antigravity** (CLI `agy`, Desktop 2.0, and IDE). It cuts agent wall-clock latency, billable token quota, and upload traffic by consolidating high-frequency searches, multi-language symbol outlines, atomic multi-file edits, and build/test checks into batched local calls—and injecting a sub-50 ms workspace snapshot once per session—without patching client binaries or bypassing Antigravity's built-in safety evaluations.
+**`Neon Fast`** *(plugin ID: `agy-fast-neo`, `v1.0.0`)* is the Gemini 4 Neon-optimized edition of **`agy-fast`** — a zero-dependency, policy-compliant local [MCP](https://modelcontextprotocol.io/) plugin for **Google Antigravity** (CLI `agy`, Desktop 2.0, and IDE). It cuts agent wall-clock latency, billable token quota, and upload traffic by consolidating high-frequency searches, multi-language symbol outlines, atomic multi-file edits, and build/test checks into batched local calls—and injecting a sub-50 ms workspace snapshot once per session—without patching client binaries or bypassing Antigravity's built-in safety evaluations.
 
 | LLM Turns / 10 Actions | Est. Billable Quota | Tool-Return Upload | Spills & Client Intrusion |
 | :---: | :---: | :---: | :---: |
 | **-33.7%**<br><sub>`-38.2%` ≥150k ctx · `-58.8%` subagents</sub> | **-31.5%**<br><sub>`-36.5%` ≥150k ctx · `-54.0%` subagents</sub> | **-39.7%**<br><sub>`-53.7%` uncached fresh input</sub> | **0**<br><sub>`≤8.8 KB` inline cap · Zero client patching</sub> |
 
-<p align="center">
-  <img src="assets/demo-before-after.gif" alt="agy-fast Before vs. After multi-file workflow comparison: 6 turns (48.2s) reduced to 2 turns (14.1s) with 0 disk spills" width="100%" />
-</p>
+## What's New in Neon Fast (v1.0.0)
 
-## What's New in agy-fast Neo (v0.3.5)
+`Neon Fast` applies Gemini 4 Neon + Orchestrator (`Neon` Planner + `Hydrogen` Executor) context engineering principles while keeping 100% of `agy-fast`'s batching speed, token savings, `<=8.8 KB` inline cap + spills, `SessionStart` snapshot, and safety-pipeline compliance:
 
-`agy-fast Neo` applies Gemini 4 Neon context engineering principles while keeping 100% of `agy-fast`'s batching speed, token savings, `<=8.8 KB` inline cap + spills, `SessionStart` snapshot, and safety-pipeline compliance:
-
-| Area | `agy-fast` Legacy (`v0.3.4`) | `agy-fast Neo` (`v0.3.5`) | Impact |
+| Area | `agy-fast` Legacy (`v0.3.4`) | `Neon Fast` (`v1.0.0`) | Impact |
 | :--- | :--- | :--- | :--- |
-| **Always-on rules (`rules/AGENTS.md`)** | `6,556 B` (inlined schemas, CLI examples, strict bans) | **`2,769 B`** (`-57.8%`, 1-screen cues + Antigravity & Orchestrator gotchas) | Lean turn-1 context; zero rule conflicts |
-| **MCP tool loading** | All `5` tools loaded `eager` | **`core` default (`4` eager + `1` lazy `read_slices`)** | Eliminates turn-1 tool overlap (`-844 B` wire / `-1,348 B` post-AGY) |
-| **MCP JSON schemas** | Rules repeated in `AGENTS.md` + descriptions | **Concise defaults in `description` + `default`/`additionalProperties` + strict `--schema-compat=minimal` + `instructions.md`** | Defaults survive AGY schema stripping; clean minimal hosts |
-| **Domain workflows** | Always loaded in `rules/AGENTS.md` | **`3` on-demand skills** (`566 B` raw turn-1 index; `8,191 B` loaded only on demand) | Heavy runbooks stay off turn-1 context unless matched |
-| **Visual verification** | Tiered at `150k` with `/compact` transitions | **Direct `browser` subagent + `read_file` self-check in `<150k` / UI phases + handoff before long coding**; delegates `>=150k` / bulk (`5+`) audits | Catches UI defects while protecting Antigravity's cache |
-| **Long-session continuity** | Urged early `/compact` at `150k–250k` tokens | **Phase handoffs (`.agents/handoff.md`, 14-day staleness guard) + user-shortcut cues (`App Fork`, CLI `/fork`, `/btw`, `/rewind`, `/context`; Neon `512K` window)** | Keeps prompt cache warm; no lossy resets |
+| **Always-on rules (`rules/AGENTS.md`)** | `6,556 B` (inlined schemas, CLI examples, strict bans) | **`~2.6 KB`** (`-60%`, 1-screen Orchestrator bidirectional loop + lean Plan Mode `<=200L` / `research` budget) | Lean turn-1 & Planner context; avoids double uncached billing on `Hydrogen` |
+| **MCP tool loading** | All `5` tools loaded `eager` | **`core` default (`4` eager + `1` lazy `read_slices`)** | Eliminates turn-1 tool overlap (`-1,161 B` wire vs `v0.3.4` / `-844 B` internal) |
+| **MCP JSON schemas** | Rules repeated in `AGENTS.md` + descriptions | **Explicit omit-default `run_checks` cues + `default`/`additionalProperties` + `--schema-compat=minimal` + `instructions.md`** | Defaults survive AGY schema stripping; prevents `92%` `full` mode drift |
+| **Domain workflows** | Always loaded in `rules/AGENTS.md` | **`3` on-demand skills** (`566 B` raw / `838 B` injected index) | Heavy runbooks stay off turn-1 context unless matched |
+| **Visual verification** | Tiered at `150k` with `/compact` transitions | **Direct `Neon` `read_file` inspection + 2-phase Turn 1 Plan Mode audit via `.agents/handoff.md` / App `Fork`** (no `invoke_subagent` downgrade to `Hydrogen`) | Keeps 100% `Neon` pixel fidelity without bloating coding threads |
+| **Long-session continuity** | Urged early `/compact` at `150k–250k` tokens | **Planner-only `PreInvocation` context guard (`280K` / `410K`, UI-exact `in + cache + output`, delegating `.agents/handoff.md` to Executor via `exit_plan_mode`, persisted `lastPlanState` across `>512 KB` streaks) + newest-mtime `.agents/handoff.md` (`SessionStart`) + user shortcuts (`Fork`, `/btw`, `/rewind` caveats)** | Matches UI Context Window cleanly; preserves dual-cache without interrupting `Hydrogen`/`Neon Low`/`Sonnet` |
+| **Transcript benchmark (`benchmark.mjs`)** | Unweighted cache hit; counted Orchestrator switches as misses | **Weighted Cache Hit + raw token totals + `orch-sync` Dual-Cache tracking + `neo`/`legacy` & per-model split** | Accurate Orchestrator quota & cache diagnostics |
 
-### Cập nhật mới ở agy-fast Neo (v0.3.5) — Tiếng Việt
+### Cập nhật mới ở Neon Fast (v1.0.0) — Tiếng Việt
 
-**`agy-fast Neo`** *(plugin độc lập `agy-fast-neo`, tách cache/spill & binary riêng khỏi `agy-fast`)* là phiên bản áp dụng tư duy context engineering cho Gemini 4 Neon và Orchestrator (`Gemini 4 Neon` planner + `Gemini 4 Hydrogen` executor), giữ nguyên toàn bộ điểm mạnh cốt lõi của `agy-fast` (gom batch `1/N`, tiết kiệm quota, trần `<=8.8 KB` + spill, `SessionStart` snapshot, tuân thủ bảo mật Antigravity) nhưng gọn hơn, chuẩn xác hơn với cơ chế Antigravity mới nhất:
+**`Neon Fast`** *(ID plugin `agy-fast-neo`, tách cache/spill, env `AGY_FAST_NEO_*` & binary riêng khỏi `agy-fast`)* là phiên bản tối ưu chuẩn cho **Orchestrator (`Gemini 4 Neon` + `Gemini 4 Hydrogen`, 4 mức thinking `Low`/`Medium`/`High`/`Extra`)** trên Antigravity App, giữ nguyên lõi gom batch `1/N`, trần `<=8.8 KB` + spill, `SessionStart` snapshot và tuân thủ bảo mật:
 
-| Khía cạnh | `agy-fast` cũ (`v0.3.4`) | `agy-fast Neo` mới (`v0.3.5`) | Lợi ích thực tế |
+| Khía cạnh | `agy-fast` cũ (`v0.3.4`) | `Neon Fast` (`v1.0.0`) | Lợi ích thực tế |
 | :--- | :--- | :--- | :--- |
-| **File luật luôn bật (`rules/AGENTS.md`)** | `6,556 B` (nhồi cả schema JSON, ví dụ CLI, nhiều lệnh cấm cứng) | **`2,769 B`** (giảm **57.8%**, gọn 1 màn hình + chuẩn Orchestrator & gotcha Antigravity) | Giảm token đầu phiên, hết xung đột luật để Neon tập trung suy luận |
-| **Nạp công cụ MCP** | Nạp sẵn cả `5` tool (`eager`) | **Mặc định `core` (`4` tool chính eager + `1` tool `read_slices` lazy)** | Bỏ trùng lặp tool ở Turn 1 (`-844 B` wire / `-1,348 B` sau khi AGY lọc) |
-| **Schema công cụ MCP** | Lặp lại luật ở nhiều nơi | **Giữ giá trị mặc định gọn trong `description` + `default`/`additionalProperties` + `--schema-compat=minimal` sạch + `instructions.md`** | Neon/Hydrogen vẫn thấy default sau khi AGY cắt field schema; hỗ trợ chuẩn lazy & minimal |
-| **Quy trình chuyên sâu** | Nhồi sẵn mọi lúc vào rule chung | **Tách thành `3` Skill nạp theo nhu cầu** (index raw chỉ **`566 B`**; **`8,191 B`** nội dung chỉ đọc khi đụng việc) | Nhẹ hơn hẳn đầu phiên mà vẫn đủ runbook cho handoff, visual verify, `/swarm` & `/run-workflow` |
-| **Làm UI / kiểm tra ảnh** | Hạn chế dần & hay gợi ý `/compact` | **Gọi `browser` subagent + tự soi ảnh mẫu & kết quả render bằng `read_file` trong pha `<150k`** rồi bàn giao; ủy quyền subagent khi `>=150k` hoặc audit `5+` ảnh | Bắt lỗi giao diện sớm mà vẫn tránh sập cache/TTFT của Antigravity |
-| **Giữ ngữ cảnh phiên dài** | Giục `/compact` sớm lúc `150k–250k` token | **Bàn giao pha `.agents/handoff.md` (tự lọc file cũ >14 ngày) + gợi ý phím tắt gốc (`App Fork`, CLI `/fork`, `/btw`, `/rewind`, `/context`; cửa sổ `512K` của Neon)** | Không làm vỡ Prompt Cache giữa chừng, sang chat mới đọc tiếp tức thì |
+| **File luật luôn bật (`rules/AGENTS.md`)** | `6,556 B` (nhồi schema, ví dụ CLI, nhiều lệnh cấm cứng) | **`~2.6 KB`** (giảm ~60%, gọn 1 màn hình + vòng lặp Orchestrator 2 chiều & kỷ luật Plan Mode gọn `<=200L` / `research`) | Nhẹ đầu phiên, tránh nhân đôi uncached token khi bàn giao từ `Neon` sang `Hydrogen` |
+| **Nạp công cụ MCP & Schema** | Nạp sẵn cả `5` tool (`eager`) | **Mặc định `core` (`4` eager + `1` lazy `read_slices`) + nhắc bỏ trống `outputMode` trên `run_checks` trong `description`** | Giảm `-1,161 B` wire so với `v0.3.4`, chặn lỗi gọi `outputMode: "full"` tràn log |
+| **Soi ảnh / giao diện 100% chuẩn** | Đẩy sang subagent ở `>=150k` hoặc giục `/compact` | **Soi trực tiếp bằng mắt `Neon`** (tách 2 pha qua `.agents/handoff.md` / App `Fork` để **Turn 1 Plan Mode `~25K` của `Neon` tự audit PNG/MP4**) | Không bị hạ cấp xuống `Hydrogen-tiered` như `invoke_subagent` |
+| **Chống tự nén mù token** | Giục `/compact` sớm lúc `150k–250k` token | **Hook `PreInvocation` khớp đúng UI (`in + cache + out`), chỉ báo Planner `Neon` ở `280K` (~55%) & `410K` (~80%), giao Executor ghi `.agents/handoff.md` qua `exit_plan_mode`, giữ im lặng trên `Hydrogen`/`Neon Low`/`Sonnet`** + `SessionStart` ưu tiên file handoff mới nhất | Không còn lệch số K hay mù ngưỡng `512K`, tôn trọng Plan Mode chỉ đọc |
+| **Đo chuẩn Orchestrator (`benchmark.mjs`)** | Trung bình không trọng số; đếm nhầm Dual-Cache là miss | **Thêm Weighted Cache Hit, tổng token thô, `orch-sync`, tách `neo`/`legacy` & từng model** | Đo đúng hiệu suất thật của `Neon + Hydrogen` |
 
 ## Quick Start
 
@@ -183,7 +179,8 @@ Empirical analysis of **55 real Antigravity sessions** (**8,446 LLM turns**, **1
 | **Plugin Manifest** | [`plugin.json`](plugin.json) | Standard Antigravity manifest; passes `agy plugin validate --strict` |
 | **Local Stdio MCP Server** | [`mcp_config.json`](mcp_config.json) → [`dist/mcp-server.mjs`](dist/mcp-server.mjs) | Persistent local process exposing 4 core eager tools + 1 lazy tool (`read_slices`) by default under `agy-fast-neo_fast` |
 | **Startup Snapshot Hook** | [`hooks.json`](hooks.json) → [`dist/session-start.mjs`](dist/session-start.mjs) | Runs once on `SessionStart` (`~35–50 ms`, `250 ms` scan circuit-breaker + OS/home-dir skip list), emitting a `≤1.5 KB` workspace snapshot (+ active `.agents/handoff.md` notice when present) |
-| **Routing & Hygiene Rules** | [`rules/AGENTS.md`](rules/AGENTS.md) | Lean 1-screen (`~2.7 KB`) judgment-based routing guide + Antigravity/Orchestrator gotchas (supports user-owned `rules/AGENTS.local.md` with `trigger: always_on` frontmatter, preserved across updates) |
+| **Context Guard Hook** | [`hooks.json`](hooks.json) → [`dist/pre-invocation.mjs`](dist/pre-invocation.mjs) | Planner-only `PreInvocation` hook firing one-shot `[agy-fast context]` alerts at `280K` / `410K` while silencing Orchestrator Executor & `-tiered` subagent turns |
+| **Routing & Hygiene Rules** | [`rules/AGENTS.md`](rules/AGENTS.md) | Lean 1-screen (`~2.6 KB`) judgment-based routing guide + Antigravity/Orchestrator gotchas (supports user-owned `rules/AGENTS.local.md` with `trigger: always_on` frontmatter, preserved across updates) |
 | **On-Demand Skills** | [`skills/`](skills/) | Progressive-disclosure workflows loaded only when needed (`agy-fast-neo-handoff`, `agy-fast-neo-visual-verify`, `agy-fast-neo-swarm-cli`) |
 | **Background Update Checker** | [`dist/updater.mjs`](dist/updater.mjs) | Detached 4 h release checker (**`notify`-only by default**; optional opt-in `auto` with staged MCP smoke verification) |
 | **Offline Benchmark CLI** | [`dist/benchmark.mjs`](dist/benchmark.mjs) | Local `transcript.jsonl` analyzer and before/after A/B comparator |
@@ -213,7 +210,7 @@ Across **10 days of sanitized real coding transcripts** (**14 baseline main sess
 
 - **Logical action normalization:** One `batch_search` with 5 queries counts as 5 actions, one `apply_edits` touching 6 hunks + `verify` counts as 7 actions, and one built-in `read_file`/`edit_file`/`run_command` counts as 1 action—ensuring apples-to-apples comparison per unit of work rather than raw tool-call counts.
 - **Quota weighting sensitivity:** Standard weighting (`1.0×` uncached input, `0.1×` cache read, `5.0×` output) yields **-31.5%** on main sessions (**-36.5%** on `≥150k` sessions). Results hold under conservative cache discounts (`1 : 0.25 : 4` → **-25.8%**) and high-output weighting (`1 : 0.1 : 8` → **-29.4%**).
-- **Fixed prompt overhead:** `rules/AGENTS.md` (`2.7 KB`) + 1-line `<skills>` index (`~0.6 KB` raw) + 4 core eager MCP schemas (`4.1 KB` wire / `~3.3 KB` post-AGY) + `SessionStart` snapshot (`≤1.5 KB`) add **~2.2k tokens** once per session (down ~38% vs. `v0.3.4`'s ~3.9k tokens; cached from turn 2 onward, `~220` eq tokens/turn). Avoiding a single redundant turn (`~44k` eq tokens) or blind full-file read pays back this overhead **>15×**. *(Note: the 628-session corpus metrics above come from the upstream `agy-fast` core engine shared identically with `agy-fast-neo`.)*
+- **Fixed prompt overhead:** `rules/AGENTS.md` (`~2.6 KB`) + 1-line `<skills>` index (`566 B` raw / `838 B` injected with paths) + 4 core eager MCP schemas (`4.06 KB` wire / `~3.3 KB` post-AGY) add **~2.4k tokens** measured by Antigravity before `SessionStart` snapshot (`~2.7–2.8k` tokens when snapshot is active; cached from turn 2 onward). Avoiding a single redundant turn (`~44k` eq tokens) or blind full-file read pays back this overhead **>15×**. *(Note: the 628-session corpus metrics above come from the upstream `agy-fast` core engine shared identically with `agy-fast-neo`.)*
 
 </details>
 
@@ -362,6 +359,12 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
 | `AGY_FAST_HOST` | e.g. `cli@1.5.14`, `ide@2.7.0`, `desktop@2.34.0` | Overrides auto-detected Antigravity host surface & version |
 | `AGY_FAST_TOOLS` | Comma-separated tool names *(default: all 5)* | Exposes only the specified MCP tool subset (also `--tools <list>`; e.g. `batch_search,quick_outline,read_slices` for read-only mode) |
 | `AGY_FAST_SCHEMA_COMPAT` | `standard` *(default)* \| `minimal` | Strips constraint/annotation keywords (`minimum`/`maximum`/`minItems`/`maxItems`/`additionalProperties`/`default`) from `tools/list` for strict JSON Schema subset hosts (also `--schema-compat=minimal`; runtime validation stays unchanged) |
+| `AGY_FAST_NEO_CONTEXT_GUARD` | `1` *(default)* \| `0` \| `off` | Enables/disables the Planner-only `PreInvocation` context watermark hook |
+| `AGY_FAST_NEO_CONTEXT_WINDOW` | `512000` *(default)* | Context window denominator used for `[agy-fast context]` percentage calculations |
+| `AGY_FAST_NEO_HANDOFF_WARN_TOKENS` | `280000` *(default)* | Tier-1 `[agy-fast context]` threshold (`~55%` of 512K) |
+| `AGY_FAST_NEO_HANDOFF_CRIT_TOKENS` | `410000` *(default)* | Tier-2 `[agy-fast context]` CRITICAL threshold (`~80%` of 512K) |
+
+> Note: Every `AGY_FAST_*` variable above also accepts an `AGY_FAST_NEO_*` prefix override (taking precedence when both are set).
 
 **Applying updates:** Updated `rules/AGENTS.md` and `dist/session-start.mjs` take effect automatically on the next new session. In Antigravity Desktop 2.0 / IDE, reload or restart the window once to refresh the resident MCP server process.
 
@@ -374,7 +377,7 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
 - **Anti-tag-hijacking, `SHA256SUMS.txt` & SLSA build provenance (`v0.3.4+`):** Background update checks default to **`notify`-only** (`auto` is opt-in; `off` disables all network checks) and display target commit SHAs + GitHub compare diff URLs. Updates peel annotated tags (`^{}`) and pin `knownTagCommits` to hard-refuse force re-tagged / hijacked releases (even under `--force`), verify cloned `HEAD` fail-closed, and validate Release `SHA256SUMS.txt` digests via constant-time `timingSafeEqual` (with LF-enforced checkouts on Windows; strict opt-in via `AGY_FAST_REQUIRE_CHECKSUMS=1`). CI/Release workflows pin all GitHub Actions to 40-char commit SHAs and publish SLSA build provenance attestations (`actions/attest-build-provenance`).
 - **Least-privilege read-only & per-project isolation:** Restrict the MCP server to read-only tools anytime with `--tools batch_search,quick_outline,read_slices` (or `AGY_FAST_TOOLS`), or scope installation to a single repo via `--project`.
 - **No safety or binary tampering:** Does not patch client binaries, alter authentication, or bypass Antigravity's built-in safety evaluations.
-- **Zero per-step blocking hooks & fail-open startup:** Registers no `PreToolUse`, `PostToolUse`, `PreInvocation`, `PostInvocation`, or `Stop` hooks; on unreadable directories or malformed stdin, `SessionStart` returns `{}` and exits cleanly—never blocking a session.
+- **Zero per-tool blocking hooks & fail-open lifecycle hooks:** Registers no `PreToolUse`, `PostToolUse`, `PostInvocation`, or `Stop` hooks; `SessionStart` and the read-only Planner-only `PreInvocation` context guard never block tool calls, always return `{}` on `Hydrogen` executor turns, and exit cleanly with `{}` on unreadable paths or malformed stdin.
 - **Local-first, zero runtime deps & 2-minute independent audit:** All 5 MCP tools and the benchmark CLI run 100% locally with zero code or transcript uploads and zero runtime `dependencies`; shipped `dist/*.mjs` bundles are unminified ESM reproducible byte-for-byte from `src/`. See [`SECURITY.md`](SECURITY.md) for the 2-minute verification guide (`npm run build && git diff --exit-code -- dist/`, `SHA256SUMS.txt`, and `gh attestation verify`).
 
 ## FAQ
@@ -385,7 +388,7 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
 
 ### Known trade-offs & security boundaries — who should use (or customize) `agy-fast`?
 `agy-fast` is designed for **multi-file coding sessions** and intentionally makes explicit engineering trade-offs:
-- **Always-on prompt overhead (`~6.9 KB` post-AGY / `~2.2k` tokens):** `rules/AGENTS.md` (`2.7 KB`) + 1-line `<skills>` index (`~0.6 KB` raw) + 4 core eager MCP schemas (`4.1 KB` wire / `~3.3 KB` post-AGY) stay in system context. If you use Antigravity mainly for casual Q&A or writing rather than coding, install **per-project** (`--project /path/to/repo`) instead of globally, or switch to `--tool-loading lazy` / `--tools` subset.
+- **Always-on prompt overhead (`~6.7 KB` post-AGY / `~2.4k` tokens):** `rules/AGENTS.md` (`~2.6 KB`) + 1-line `<skills>` index (`~0.6 KB` raw / `838 B` injected) + 4 core eager MCP schemas (`4.1 KB` wire / `~3.3 KB` post-AGY) stay in system context. If you use Antigravity mainly for casual Q&A or writing rather than coding, install **per-project** (`--project /path/to/repo`) instead of globally, or switch to `--tool-loading lazy` / `--tools` subset.
 - **Read-only least-privilege option:** Don't want an MCP server that writes files or runs shell commands? Expose only read-only tools with `--tools batch_search,quick_outline,read_slices` (via `AGY_FAST_TOOLS` or `mcp-config --tools`).
 - **Heuristic outlines vs. AST/LSP & log folding:** `quick_outline` is a fast 0-dep regex/lexical index (not a full AST/LSP—pair with `read_file` for complex macros/coupling); when `run_checks`/`verify`/`batch_search` exceeds the `8.8 KB` inline cap, full untruncated output is automatically saved to `<cache>/spills/` (`Full output saved:`) so mid-log errors are never lost.
 - **No silent auto-updates:** Updates default to `notify`-only; nothing remote replaces local code unless you run `update` or explicitly opt in with `config --auto-update auto`.
@@ -397,14 +400,14 @@ Yes. Across 10 days of sanitized real coding transcripts, batching ~4.9 operatio
 No — it complements them in a hybrid workflow. Built-in `read_file` is locally allowlisted (`~7 ms`, `46 KB / 800 lines/call`, zero remote/safety check), so `agy-fast` routes single files `<=800` lines and known line ranges straight to parallel built-in `read_file`, while handling multi-query searches, large-file outlines, multi-hunk/multi-file edits with inline `verify`, and concurrent checks via MCP.
 
 ### Does `agy-fast` trigger custom-agent 4x quota billing or extra safety-review overhead (and why weren't MCP tools used on a tiny task)?
-- **No 4x custom-agent multiplier**: `agy-fast` ships **zero custom agents** (`agents 0`)—only 5 MCP tools, a zero-check `SessionStart` hook, and routing rules.
+- **No 4x custom-agent multiplier**: `agy-fast` ships **zero custom agents** (`agents 0`)—only 5 MCP tools, zero-blocking `SessionStart` and `PreInvocation` hooks, and routing rules.
 - **Cuts serial safety reviews to `1/N` (Desktop `v2.35–v2.36` / CLI `v1.5.x`)**: Antigravity runs a 3-tier safety pipeline (`agy_tool_safety` local microsecond allowlist → `sir_flash_lite` cloud review `~1.1–1.5 s` → `severe_internal_risks_agy` deep review `~5–6 s` on flagged high-risk actions). Built-in `read_file` hits the local allowlist (`0` cloud calls), whereas **both** first-party mutating tools (`edit_file`, `write_file`, `webview_browser`, `invoke_subagent`) and MCP tools report `unsupported_tool` at Tier 1 and are fully understood and reviewed at Tier 2 (`sir_flash_lite`). Merging N edits/checks into one `apply_edits` or `run_checks` call cuts latency, cloud review count, and Tier-3 escalation exposure to `1/N`. See [`docs/SAFETY_MONITOR_ANALYSIS.md`](docs/SAFETY_MONITOR_ANALYSIS.md) for the sanitized empirical audit.
 - **Small vs. multi-file tasks**: On tiny 1–2 file tasks (5–6 tool calls), the rules intentionally stay on zero-check `read_file` and single native tools so gains come from the `SessionStart` snapshot and parallel reads; MCP batching activates automatically on multi-file, multi-query, or multi-hunk sessions.
 
 ### Note for frontend & UI developers: does `agy-fast-neo` stop the main agent from viewing screenshots or design specs?
-No — `agy-fast-neo` embraces **direct visual verification and phase handoffs** ([`skills/agy-fast-neo-visual-verify/SKILL.md`](skills/agy-fast-neo-visual-verify/SKILL.md) + [`skills/agy-fast-neo-handoff/SKILL.md`](skills/agy-fast-neo-handoff/SKILL.md)):
-- **Reference specs & rendered output verification:** Inspect design screenshots, short clips, and your own rendered PNG/UI outputs directly via `read_file` in `<150k` sessions / UI phases before finishing. Keep image reads in separate turns from slow `run_checks` builds so turns stay under the `60 s` prompt cache TTL.
-- **Bulk audits & `>=150k` transitions:** Delegate **bulk** multi-image QA/OCR sweeps (`5+` screenshots) or `>=150k`-token coding-session checks to a subagent returning structured text findings, and when transitioning from a heavy visual phase into long multi-file coding, write `.agents/handoff.md` (`agy-fast-neo-handoff`) and start a fresh session instead of compacting mid-task.
+No — `agy-fast-neo` embraces **direct `Neon` visual verification and 2-phase handoffs** ([`skills/agy-fast-neo-visual-verify/SKILL.md`](skills/agy-fast-neo-visual-verify/SKILL.md) + [`skills/agy-fast-neo-handoff/SKILL.md`](skills/agy-fast-neo-handoff/SKILL.md)):
+- **Reference specs & rendered output verification:** Inspect design screenshots, short clips, and your own rendered PNG/MP4 outputs directly with `Neon` via `read_file` in `<150k` sessions / dedicated UI phases before finishing. Keep image reads in separate turns from slow `run_checks` builds so turns stay under the `60 s` prompt cache TTL, and never delegate pixel/UI parity audits to `invoke_subagent` from Execution or with `Model: "pro"` (which runs on `Hydrogen` / `Hydrogen-tiered`).
+- **2-phase Orchestrator audit & `>=150k` transitions:** After building and capturing PNG/MP4 outputs in Phase 1, write `.agents/handoff.md` with exact media paths (or use App `Fork`) so **Turn 1 (`Neon` Plan Mode at `~25K`)** audits every rendered frame cleanly with full `Neon` vision—or use `/swarm` with `@verifier` pinned to `Gemini 4 Neon`.
 - **Custom override for design-heavy workflows:** Add any personal rules in `<plugin-dir>/rules/AGENTS.local.md` (gitignored and preserved automatically across `agy-fast-neo` updates):
 
 ```markdown
@@ -423,48 +426,6 @@ No. All MCP tools, the `SessionStart` snapshot hook, and the transcript benchmar
 ### How do I verify the speedup or uninstall `agy-fast-neo` cleanly?
 Run `node dist/benchmark.mjs analyze --local --split-usage` to benchmark your own local transcripts completely offline. To remove `agy-fast-neo` at any time, run `node ~/.gemini/config/plugins/agy-fast-neo/scripts/install.mjs uninstall`.
 
-### Why do long turns (`>60s–120s`) hit `unexpected EOF` / `broken pipe` / `stream interrupted` behind a proxy?
-Long thinking or multi-file coding turns keep a single SSE stream open for 1–5 minutes. Auto-switching proxy groups (`url-test` / `fallback`), UDP/QUIC idle drops, or short proxy read timeouts frequently cut those streams mid-flight (`benchmark.mjs` surfaces these under `Network/SSE disconnect errors`). `agy-fast` never reads or modifies third-party proxy configs; instead, pin the Antigravity API domains to a **static, low-loss TCP node** (not `url-test`) and enable TCP KeepAlive in your proxy client:
-
-<details>
-<summary>Copyable proxy routing templates (Clash / Mihomo Merge Override, Surge, sing-box)</summary>
-
-**Clash / Mihomo (GUI YAML Merge Override such as Clash Verge Rev / Mihomo Party — use `prepend-rules:` so you do NOT overwrite existing subscription rules; for standalone `mihomo` core `config.yaml`, place these 4 lines at the top of `rules:` because native `mihomo` ignores `prepend-rules:`; replace `Static-TCP-Node` with your manual TCP node or group name):**
-```yaml
-keep-alive-idle: 15
-keep-alive-interval: 15
-prepend-rules:
-  - DOMAIN,daily-cloudcode-pa.googleapis.com,Static-TCP-Node
-  - DOMAIN,cloudcode-pa.googleapis.com,Static-TCP-Node
-  - DOMAIN,oauth2.googleapis.com,Static-TCP-Node
-  - DOMAIN,aicode.googleapis.com,Static-TCP-Node
-```
-
-**Surge (`[Rule]` — place above generic Google / `FINAL` rules):**
-```ini
-DOMAIN,daily-cloudcode-pa.googleapis.com,Static-TCP-Node
-DOMAIN,cloudcode-pa.googleapis.com,Static-TCP-Node
-DOMAIN,oauth2.googleapis.com,Static-TCP-Node
-DOMAIN,aicode.googleapis.com,Static-TCP-Node
-```
-
-**sing-box (`route.rules` — place before generic Google / `final` rules):**
-```json
-{
-  "domain": [
-    "daily-cloudcode-pa.googleapis.com",
-    "cloudcode-pa.googleapis.com",
-    "oauth2.googleapis.com",
-    "aicode.googleapis.com"
-  ],
-  "outbound": "Static-TCP-Node"
-}
-```
-
-> Tip: For self-hosted proxies/reverse proxies, raise `read_timeout` / `idle_timeout` to `>= 300s–600s` and use stable DNS (DoH/DoT) so OAuth refreshes do not fail mid-session.
-
-</details>
-
 ## Development
 
 ```bash
@@ -476,18 +437,8 @@ npm run bench:stress # Run 11-scenario end-to-end stress & performance benchmark
 npm run validate    # Run `agy plugin validate --strict .`
 ```
 
-## Star History
-
-<a href="https://www.star-history.com/#VIE-NguyenThanhTam/agy-fast-neo&Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=VIE-NguyenThanhTam/agy-fast-neo&type=Date&theme=dark" />
-    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=VIE-NguyenThanhTam/agy-fast-neo&type=Date" />
-    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=VIE-NguyenThanhTam/agy-fast-neo&type=Date" />
-  </picture>
-</a>
-
 ## Upstream Attribution & License
 
-`agy-fast Neo` (`agy-fast-neo`) is an independent, Gemini 4 Neon & Orchestrator-optimized edition maintained at [`VIE-NguyenThanhTam/agy-fast-neo`](https://github.com/VIE-NguyenThanhTam/agy-fast-neo), built on the MIT-licensed [`INK-Q/agy-fast`](https://github.com/INK-Q/agy-fast) core engine created by `inkwhite` and its contributors.
+`Neon Fast` (`agy-fast-neo`) is an independent, Gemini 4 Neon & Orchestrator-optimized edition maintained at [`VIE-NguyenThanhTam/agy-fast-neo`](https://github.com/VIE-NguyenThanhTam/agy-fast-neo), built on the MIT-licensed [`INK-Q/agy-fast`](https://github.com/INK-Q/agy-fast) core engine created by `inkwhite` and its contributors.
 
 Licensed under the [MIT License](LICENSE).

@@ -53,6 +53,7 @@ const RUNTIME_FILES = [
   "assets/logo.svg",
   "dist/mcp-server.mjs",
   "dist/session-start.mjs",
+  "dist/pre-invocation.mjs",
   "dist/benchmark.mjs",
   "dist/updater.mjs",
   "scripts/install.mjs",
@@ -98,14 +99,18 @@ function getGlobalPluginDir() {
 }
 
 function getUpdaterCacheDir() {
-  const custom = process.env.AGY_FAST_CACHE_DIR?.trim();
+  const custom =
+    process.env.AGY_FAST_NEO_CACHE_DIR?.trim() ||
+    process.env.AGY_FAST_CACHE_DIR?.trim();
   return custom
     ? path.resolve(custom)
     : path.join(getHomeDir(), ".gemini", "cache", PLUGIN_NAME);
 }
 
 async function getUpdaterStatePath(targetDir) {
-  const custom = process.env.AGY_FAST_CACHE_DIR?.trim();
+  const custom =
+    process.env.AGY_FAST_NEO_CACHE_DIR?.trim() ||
+    process.env.AGY_FAST_CACHE_DIR?.trim();
   const cacheDir = getUpdaterCacheDir();
   if (custom || !targetDir || !String(targetDir).trim()) {
     return path.join(cacheDir, "update-state.json");
@@ -1229,6 +1234,7 @@ async function removeTargetPath(targetPath, stat, { quiet = false } = {}) {
 
 async function verifyMcpServerLive(mcpScriptPath) {
   const cleanMcpEnv = { ...process.env };
+  delete cleanMcpEnv.AGY_FAST_NEO_TOOLS;
   delete cleanMcpEnv.AGY_FAST_TOOLS;
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [mcpScriptPath], {
@@ -1298,7 +1304,7 @@ async function verifyMcpServerLive(mcpScriptPath) {
         params: {
           protocolVersion: "2025-03-26",
           capabilities: {},
-          clientInfo: { name: "agy-fast-doctor", version: "1.0" },
+          clientInfo: { name: "agy-fast-neo-doctor", version: "1.0" },
         },
       }) + "\n",
     );
@@ -1357,6 +1363,61 @@ async function verifySessionStartLive(hookScriptPath, sampleWorkspace) {
         cwd: sampleWorkspace,
         workspacePaths: [sampleWorkspace],
         hookEventName: "SessionStart",
+      }),
+    );
+  });
+}
+
+async function verifyPreInvocationLive(hookScriptPath) {
+  const start = Date.now();
+  if (!(await pathExists(hookScriptPath))) {
+    return { ok: false, durationMs: 0, reason: "missing dist/pre-invocation.mjs" };
+  }
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [hookScriptPath], {
+      stdio: ["pipe", "pipe", "pipe"],
+      windowsHide: true,
+      env: { ...process.env },
+    });
+    let stdout = "";
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      resolve({ ok: false, durationMs: Date.now() - start, reason: "timed out" });
+    }, 3000);
+    timer.unref();
+
+    child.stdout.on("data", (d) => {
+      stdout += d.toString("utf8");
+    });
+    child.on("error", (err) => {
+      clearTimeout(timer);
+      resolve({ ok: false, durationMs: Date.now() - start, reason: err.message });
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (code !== 0) {
+        resolve({ ok: false, durationMs: Date.now() - start, reason: `exit ${code}` });
+        return;
+      }
+      try {
+        const parsed = JSON.parse(stdout.trim());
+        resolve({
+          ok: parsed !== null && typeof parsed === "object" && !Array.isArray(parsed),
+          durationMs: Date.now() - start,
+        });
+      } catch (err) {
+        resolve({
+          ok: false,
+          durationMs: Date.now() - start,
+          reason: err instanceof Error ? err.message : String(err),
+        });
+      }
+    });
+
+    child.stdin.end(
+      JSON.stringify({
+        invocationNum: 0,
+        hookEventName: "PreInvocation",
       }),
     );
   });
@@ -1449,7 +1510,9 @@ function parseToolLoadingValue(raw) {
 async function resolveEffectiveToolLoading(explicitOverride = "") {
   const explicit = parseToolLoadingValue(explicitOverride);
   if (explicit) return explicit;
-  const fromEnv = parseToolLoadingValue(process.env.AGY_FAST_TOOL_LOADING || "");
+  const fromEnv = parseToolLoadingValue(
+    process.env.AGY_FAST_NEO_TOOL_LOADING || process.env.AGY_FAST_TOOL_LOADING || "",
+  );
   if (fromEnv) return fromEnv;
   const cfgPath = path.join(getUpdaterCacheDir(), "config.json");
   const cfg = (await readJsonSafe(cfgPath)) || {};
@@ -1825,6 +1888,8 @@ const STORAGE_STAT_CONCURRENCY = 16;
 // Verified on Antigravity Desktop v2.34-v2.36 / CLI v1.5.x (rules.go:736)
 const ANTIGRAVITY_RULE_CAP_BYTES = 24_000;
 const ANTIGRAVITY_RULE_NEAR_CAP_BYTES = 20_000;
+const ANTIGRAVITY_RULES_BUDGET_TOKENS = 20_000;
+const ANTIGRAVITY_CUSTOMIZATIONS_BUDGET_TOKENS = 20_000;
 const HOST_HYGIENE_SCAN_BUDGET_MS = 1000;
 
 function formatByteSize(bytes) {
@@ -2208,23 +2273,29 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
     localStorage: null,
     hostHygiene: null,
     globalConflict: null,
+    legacyConflict: null,
+    budgets: null,
+    preInvocation: null,
   };
 
   if (!exists) {
     if (!quiet) {
-      console.log(`agy-fast is not installed at: ${targetDir}`);
+      console.log(`agy-fast-neo is not installed at: ${targetDir}`);
     }
     return { ok: false, report };
   }
 
   const mcpPath = path.join(targetDir, "dist", "mcp-server.mjs");
   const hookPath = path.join(targetDir, "dist", "session-start.mjs");
+  const preInvPath = path.join(targetDir, "dist", "pre-invocation.mjs");
   const mcpCheck = await verifyMcpServerLive(mcpPath);
   const hookCheck = await verifySessionStartLive(hookPath, targetDir);
+  const preInvCheck = await verifyPreInvocationLive(preInvPath);
 
   report.mcpTools = mcpCheck.tools;
   report.hookLatencyMs = hookCheck.durationMs;
   report.hookBytes = hookCheck.bytes;
+  report.preInvocation = preInvCheck;
 
   if (hasAgy) {
     const valRes = spawnCliSync("agy", ["plugin", "validate", "--strict", targetDir], {
@@ -2246,18 +2317,24 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
   const updaterCfg = (await readJsonSafe(path.join(cacheDir, "config.json"))) || {};
   const updaterState = (await readJsonSafe(statePath)) || {};
   const effectiveAutoMode =
+    process.env.AGY_FAST_NEO_AUTO_UPDATE?.trim().toLowerCase() ||
     process.env.AGY_FAST_AUTO_UPDATE?.trim().toLowerCase() ||
     updaterCfg.autoUpdate ||
     "notify";
   const effectiveInterval =
+    process.env.AGY_FAST_NEO_UPDATE_INTERVAL_HOURS?.trim() ||
     process.env.AGY_FAST_UPDATE_INTERVAL_HOURS?.trim() ||
     updaterCfg.checkIntervalHours ||
     4;
   const effectiveChannel =
+    process.env.AGY_FAST_NEO_UPDATE_CHANNEL?.trim().toLowerCase() ||
     process.env.AGY_FAST_UPDATE_CHANNEL?.trim().toLowerCase() ||
     updaterCfg.channel ||
     "release";
-  const rawEnvEditsFormat = process.env.AGY_FAST_EDITS_FORMAT?.trim().toLowerCase() || "";
+  const rawEnvEditsFormat =
+    process.env.AGY_FAST_NEO_EDITS_FORMAT?.trim().toLowerCase() ||
+    process.env.AGY_FAST_EDITS_FORMAT?.trim().toLowerCase() ||
+    "";
   const validEnvEditsFormat = ["auto", "array", "string"].includes(rawEnvEditsFormat)
     ? rawEnvEditsFormat
     : "";
@@ -2268,7 +2345,9 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
       : "";
   const effectiveEditsFormat = validEnvEditsFormat || validCfgEditsFormat || "auto";
   const effectiveToolLoading =
-    parseToolLoadingValue(process.env.AGY_FAST_TOOL_LOADING || "") ||
+    parseToolLoadingValue(
+      process.env.AGY_FAST_NEO_TOOL_LOADING || process.env.AGY_FAST_TOOL_LOADING || "",
+    ) ||
     parseToolLoadingValue(updaterCfg.toolLoading) ||
     "core";
   const installedMcpCfg = await readJsonSafe(path.join(targetDir, "mcp_config.json"));
@@ -2280,7 +2359,8 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
   const eagerToolCount = EXPECTED_MCP_TOOLS.filter(
     (t) => installedToolsMap?.[t]?.eager === true,
   ).length;
-  const rawHostOverride = process.env.AGY_FAST_HOST?.trim() || "";
+  const rawHostOverride =
+    process.env.AGY_FAST_NEO_HOST?.trim() || process.env.AGY_FAST_HOST?.trim() || "";
   const validHostOverride =
     /^(?:cli|desktop|app|antigravity|ide|unknown)(?:[@\-/\s]v?\d+\.\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?)?$/i.test(
       rawHostOverride,
@@ -2351,13 +2431,60 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
     }
   }
 
+  // Check for side-by-side legacy agy-fast installation that would double rules & MCP schemas
+  const legacyDir = path.join(getHomeDir(), ".gemini", "config", "plugins", "agy-fast");
+  const legacyManifest = await readJsonSafe(path.join(legacyDir, "plugin.json"));
+  if (legacyManifest && legacyManifest.name === "agy-fast") {
+    const hostCfg = (await readJsonSafe(path.join(getHomeDir(), ".gemini", "config", "config.json"))) || {};
+    const legacyDisabled = hostCfg?.plugins?.["agy-fast"]?.enabled === false;
+    if (!legacyDisabled) {
+      report.legacyConflict = {
+        legacyDir,
+        legacyVersion:
+          typeof legacyManifest.version === "string" ? legacyManifest.version : "unknown",
+      };
+    }
+  }
+
+  // Estimate Antigravity 20,000-token Rules & Customizations budgets
+  let rulesBytes = 0;
+  for (const relRule of ["rules/AGENTS.md", "rules/AGENTS.local.md"]) {
+    try {
+      const st = await fs.stat(path.join(targetDir, relRule));
+      if (st.isFile()) rulesBytes += st.size;
+    } catch {
+      // Optional rule file
+    }
+  }
+  let skillIndexBytes = 0;
+  for (const skill of presentSkills) {
+    try {
+      const skillPath = path.join(targetDir, "skills", skill, "SKILL.md");
+      const raw = await fs.readFile(skillPath, "utf8");
+      const desc = raw.match(/^description:\s*(.+)$/m)?.[1]?.trim() || "";
+      skillIndexBytes += Buffer.byteLength(`- ${skill} (${skillPath}): ${desc}\n`, "utf8");
+    } catch {
+      // Ignore unreadable skill
+    }
+  }
+  const estimatedRuleTokens = Math.ceil(rulesBytes / 3.2);
+  const estimatedEagerMcpTokens = eagerToolCount * 320 + (EXPECTED_MCP_TOOLS.length - eagerToolCount) * 5;
+  const estimatedSkillIndexTokens = Math.ceil(skillIndexBytes / 3.2);
+  const estimatedCustomizationsTokens = estimatedSkillIndexTokens + estimatedEagerMcpTokens;
+  report.budgets = {
+    rulesTokensEst: estimatedRuleTokens,
+    rulesBudgetTokens: ANTIGRAVITY_RULES_BUDGET_TOKENS,
+    customizationsTokensEst: estimatedCustomizationsTokens,
+    customizationsBudgetTokens: ANTIGRAVITY_CUSTOMIZATIONS_BUDGET_TOKENS,
+  };
+
   const missingTools = EXPECTED_MCP_TOOLS.filter((t) => !mcpCheck.tools.includes(t));
   const hasAllExpectedTools = missingTools.length === 0;
   const hasLocalRules =
     report.agyValidated === false ? await hasLocalRuleFiles(targetDir) : false;
 
   if (!quiet) {
-    console.log("agy-fast health check:");
+    console.log("agy-fast-neo health check:");
     console.log(`  - Plugin path : ${targetDir}`);
     console.log(`  - Version     : v${installedVersion}`);
     console.log(`  - Node.js     : v${nodeVer} (OK)`);
@@ -2381,6 +2508,9 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
           : `MISSING (${presentSkills.length}/${BUNDLED_SKILLS.length}; missing: ${missingSkills.join(", ")})`
       }`,
     );
+    console.log(
+      `  - Budgets (est): Rules ~${estimatedRuleTokens.toLocaleString("en-US")}/${ANTIGRAVITY_RULES_BUDGET_TOKENS.toLocaleString("en-US")} tok | Customizations ~${estimatedCustomizationsTokens.toLocaleString("en-US")}/${ANTIGRAVITY_CUSTOMIZATIONS_BUDGET_TOKENS.toLocaleString("en-US")} tok`,
+    );
     if (report.globalConflict) {
       const gc = report.globalConflict;
       console.log(
@@ -2390,11 +2520,20 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
         "      Tip: Antigravity Desktop reuses an already-running global 'agy-fast-neo_fast' MCP process; disable global agy-fast-neo in Customizations or promote this build globally + reload to activate local MCP schemas/core mode.",
       );
     }
+    if (report.legacyConflict) {
+      const lc = report.legacyConflict;
+      console.log(
+        `  - Legacy sync : CONFLICT — legacy 'agy-fast' v${lc.legacyVersion} is also enabled at ${lc.legacyDir} (duplicates rules & MCP schemas). Disable or uninstall legacy 'agy-fast' in Customizations.`,
+      );
+    }
     console.log(
       `  - Host compat : editsFormat=${effectiveEditsFormat} (active edits schema: ${mcpCheck.applyEditsSchemaType}; host=${hostEnvLabel})`,
     );
     console.log(
       `  - SessionStart: ${hookCheck.bytes > 0 ? "OK" : "EMPTY (FAILED)"} (${hookCheck.durationMs}ms, ${hookCheck.bytes} bytes)`,
+    );
+    console.log(
+      `  - PreInvocation: ${preInvCheck.ok ? "OK" : `FAILED (${preInvCheck.reason || "error"})`} (${preInvCheck.durationMs}ms)`,
     );
     const availCmp = updaterState.availableVersion
       ? compareSemverSimple(updaterState.availableVersion, installedVersion)
@@ -2516,7 +2655,7 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
       );
       if (stg.totalTrackedBytes >= STORAGE_WARN_BYTES || stg.staleSessions60d >= 50) {
         console.log(
-          "      Tip: archive or prune old local Antigravity conversations/brain sessions (e.g. ~/.gemini/antigravity* or custom GEMINI_HOME) periodically to keep disk & benchmark scans lean (read-only notice; agy-fast never deletes your history).",
+          "      Tip: archive or prune old local Antigravity conversations/brain sessions (e.g. ~/.gemini/antigravity* or custom GEMINI_HOME) periodically to keep disk & benchmark scans lean (read-only notice; agy-fast-neo never deletes your history).",
         );
       }
     }
@@ -2570,7 +2709,9 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
     binShims.some((b) => b.status === "broken");
   const ok =
     hasAllExpectedTools &&
+    missingSkills.length === 0 &&
     hookCheck.bytes > 0 &&
+    preInvCheck.ok &&
     !hasBrokenIsolated &&
     !hasBrokenBinShims &&
     (report.agyValidated === null || report.agyValidated === true);
@@ -2847,7 +2988,7 @@ async function runUpdate(opts) {
   const resolvedDst = path.resolve(opts.targetDir);
   if (!(await pathExists(resolvedDst))) {
     throw new Error(
-      `agy-fast is not installed at ${resolvedDst}. Run 'install' first.`,
+      `agy-fast-neo is not installed at ${resolvedDst}. Run 'install' first.`,
     );
   }
 
@@ -2868,7 +3009,7 @@ async function runUpdate(opts) {
     ? repoUpdater
     : installedUpdater;
   if (!(await pathExists(updaterPath))) {
-    throw new Error("Missing dist/updater.mjs. Run 'npm run build' or reinstall agy-fast.");
+    throw new Error("Missing dist/updater.mjs. Run 'npm run build' or reinstall agy-fast-neo.");
   }
 
   const runSkipCommand = (rawVer) => {
@@ -2938,7 +3079,7 @@ async function runUpdate(opts) {
       const isManagedUpdate =
         checkParsed.installKind === "copied" || checkParsed.installKind === "git-clone";
       const question = isManagedUpdate
-        ? `Update agy-fast ${targetLabel} now? [y]es / [n]o / [s]kip this version (default: n): `
+        ? `Update agy-fast-neo ${targetLabel} now? [y]es / [n]o / [s]kip this version (default: n): `
         : `This install (${checkParsed.installKind}) requires manual git pull/build. Skip notifications for ${targetLabel}? [s]kip / [n]o (default: n): `;
 
       const decision = await promptUpdateDecision(question);

@@ -2928,4 +2928,76 @@ describe("benchmark analyzer & CLI", () => {
     assert.equal(qaOnly.activeTimeSec, 0);
     assert.equal(qaOnly.effectiveTps, 0);
   });
+
+  it("computes weightedCacheHitRate, raw token totals, orchestratorDeltaSync, flavor split, and run_checks full split", () => {
+    const steps: TranscriptStep[] = [
+      // Turn 1: Neon plans at 167k
+      {
+        type: "PLANNER_RESPONSE",
+        created_at: "2026-12-06T10:00:00Z",
+        model: "gemini-4-neon-high",
+        input_tokens: 167_000,
+        cache_read_tokens: 0,
+        output_tokens: 1000,
+        tool_calls: [{ id: "p1", name: "exit_plan_mode", args: {} }],
+      },
+      { type: "GENERIC", tool_call_id: "p1", created_at: "2026-12-06T10:00:02Z", content: "ok" },
+      // Turn 2: Hydrogen executes at 337k (cold first switch: 0 cache)
+      {
+        type: "PLANNER_RESPONSE",
+        created_at: "2026-12-06T10:00:10Z",
+        model: "gemini-4-hydrogen-high",
+        input_tokens: 337_000,
+        cache_read_tokens: 0,
+        output_tokens: 2000,
+        tool_calls: [
+          {
+            id: "rc1",
+            name: "mcp_agy-fast-neo_fast_run_checks",
+            args: { outputMode: "full", commands: [{ command: "cargo test --workspace" }] },
+          },
+          {
+            id: "rc2",
+            name: "mcp_agy-fast_fast_run_checks",
+            args: { outputMode: "full", commands: [{ command: "ls -la" }] },
+          },
+        ],
+      },
+      { type: "GENERIC", tool_call_id: "rc1", created_at: "2026-12-06T10:00:12Z", content: "ok" },
+      { type: "GENERIC", tool_call_id: "rc2", created_at: "2026-12-06T10:00:13Z", content: "ok" },
+      // [plan review] returns to Neon: reads its own 167k cache + 190k Hydrogen delta -> orchestratorDeltaSync, NOT planModeSwitch miss
+      { type: "SYSTEM_MESSAGE", created_at: "2026-12-06T10:00:15Z", content: "[plan review]" },
+      {
+        type: "PLANNER_RESPONSE",
+        created_at: "2026-12-06T10:00:20Z",
+        model: "gemini-4-neon-high",
+        input_tokens: 190_000,
+        cache_read_tokens: 167_000,
+        output_tokens: 500,
+        tool_calls: [],
+      },
+    ];
+
+    const m = analyzeTranscriptSessions([steps]);
+    assert.equal(m.totalInputTokens, 694_000);
+    assert.equal(m.totalCacheReadTokens, 167_000);
+    assert.equal(m.totalOutputTokens, 3_500);
+    assert.ok(Math.abs(m.weightedCacheHitRate - 167_000 / (694_000 + 167_000)) < 1e-6);
+    assert.equal(m.cacheMissAttribution.orchestratorDeltaSync, 1);
+    assert.equal(m.cacheMissAttribution.planModeSwitch, 1);
+    assert.equal(m.agyFastPluginBreakdown.neo, 1);
+    assert.equal(m.agyFastPluginBreakdown.legacy, 1);
+    assert.equal(m.runChecksFullModeCalls, 2);
+    assert.equal(m.runChecksBuildFullCalls, 1);
+    assert.equal(m.runChecksDiagnosticFullCalls, 1);
+    assert.equal(m.modelTokenBreakdown["gemini-4-neon-high"]?.turns, 2);
+    assert.equal(m.modelTokenBreakdown["gemini-4-hydrogen-high"]?.turns, 1);
+
+    const md = formatMetricsMarkdown(m);
+    assert.match(md, /Weighted Prompt Cache hit rate \(raw tokens\)/);
+    assert.match(md, /Model token breakdown/);
+    assert.match(md, /run_checks full-mode split \(build \/ diagnostic\) \| 1 \/ 1 \|/);
+    assert.match(md, /orch-sync:1/);
+    assert.match(md, /neo:1, legacy:1/);
+  });
 });

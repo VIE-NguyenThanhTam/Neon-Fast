@@ -42,6 +42,7 @@ async function withFixture(run: (fixture: InstallerFixture) => Promise<void>): P
       PATH: `${binDir}${path.delimiter}${process.env.PATH ?? "/usr/bin:/bin"}`,
     };
     delete env.AGY_FAST_REPO;
+    delete env.AGY_FAST_NEO_REPO;
     await run({ tmp, project, repo, env });
   } finally {
     await fs.rm(tmp, { recursive: true, force: true });

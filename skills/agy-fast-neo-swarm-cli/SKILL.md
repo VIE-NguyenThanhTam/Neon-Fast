@@ -10,9 +10,9 @@ Antigravity does not mount MCP tools, `rules/AGENTS.md`, or `SessionStart` snaps
 ## Briefing `/swarm` & `/run-workflow` Workers
 
 Include these cues in codebase/QA worker briefs (`<plugin>` is the parent directory of this skill's `skills/agy-fast-neo-swarm-cli/SKILL.md` path):
-1. Use parallel ranged `read_file` (`StartLine`/`EndLine`, `<=200` lines/call) for small files and known ranges.
+1. Use parallel `read_file` (`<=800` lines/call; use `StartLine`/`EndLine` on large files) for small files and known ranges.
 2. Batch multi-query searches, outlines, multi-file edits, and concurrent checks via direct `--cli` using `node "<plugin>/dist/mcp-server.mjs" --cli ...` (or `agy-fast-neo-mcp` if bin shims are installed).
-3. Inspect single rendered previews directly via `read_file` in fresh contexts; delegate bulk multi-image QA/OCR audits to a subagent returning concise text findings.
+3. Inspect rendered previews directly with `Neon` via `read_file` in clean contexts (or pin `@verifier` to `Gemini 4 Neon` in `/swarm`); avoid downgrading pixel/UI parity audits via `invoke_subagent` from Execution or `Model: "pro"`.
 
 ## Direct `--cli` Quick Reference
 

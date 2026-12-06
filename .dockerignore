@@ -1,8 +1,0 @@
-.git
-.github
-node_modules
-tests
-scripts
-assets
-docs
-*.md

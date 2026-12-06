@@ -1,7 +1,8 @@
 {
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "agy-fast-neo",
-  "displayName": "agy-fast Neo",
-  "version": "0.3.5",
+  "displayName": "Neon Fast",
+  "version": "1.0.0",
   "description": "Reduce Antigravity task latency with batched search, atomic multi-hunk edits, symbol outlines, concurrent checks, fast session snapshots, and on-demand skills.",
   "logo": "assets/logo.svg",
   "author": {

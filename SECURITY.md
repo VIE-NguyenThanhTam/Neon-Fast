@@ -6,8 +6,8 @@ Security fixes are applied to the latest release and the `main` branch:
 
 | Version | Supported |
 | :--- | :---: |
-| `main` / latest `0.3.x` | :white_check_mark: |
-| `< 0.3.0` | :x: |
+| `main` / latest `1.0.x` | :white_check_mark: |
+| `< 1.0.0` | :x: |
 
 ## Security Model
 
@@ -27,7 +27,7 @@ Any developer can independently verify `agy-fast-neo` locally without trusting p
 1. **Confirm zero runtime dependencies**: Inspect `package.json` — only 3 build-time `devDependencies` (`esbuild`, `typescript`, `@types/node`), zero `dependencies`.
 2. **Verify reproducible bundles (`dist/` == `src/`)**:
    ```bash
-   git clone --branch v0.3.5 --depth 1 https://github.com/VIE-NguyenThanhTam/agy-fast-neo.git
+   git clone --branch v1.0.0 --depth 1 https://github.com/VIE-NguyenThanhTam/agy-fast-neo.git
    cd agy-fast-neo && npm ci && npm run build && git diff --exit-code -- dist/
    ```
    Exit code `0` proves every line of `dist/*.mjs` matches the readable TypeScript source byte-for-byte.
@@ -36,19 +36,20 @@ Any developer can independently verify `agy-fast-neo` locally without trusting p
    rg "fetch\(|https?://|http\.request|net\.connect|child_process" src/
    ```
    Confirm the only outbound network calls are optional GitHub Release checks inside `src/utils/updater-core.ts`.
-4. **Verify Release checksums & SLSA provenance attestation** *(releases `>= v0.3.5`)*:
+4. **Verify Release checksums & SLSA provenance attestation** *(releases `>= v1.0.0`)*:
    ```bash
    # Linux (filter the 3 leading '#' metadata comment lines for --strict cleanliness)
    grep -v '^#' SHA256SUMS.txt | sha256sum -c -
    # macOS
    grep -v '^#' SHA256SUMS.txt | shasum -a 256 -c -
    gh attestation verify dist/mcp-server.mjs --repo VIE-NguyenThanhTam/agy-fast-neo
+   gh attestation verify dist/pre-invocation.mjs --repo VIE-NguyenThanhTam/agy-fast-neo
    ```
 5. **Lock down runtime surface (optional)**:
    - **Air-gapped / 0 network**: `node ~/.gemini/config/plugins/agy-fast-neo/scripts/install.mjs config --auto-update off`
    - **Strict checksum enforcement on updates**: `AGY_FAST_REQUIRE_CHECKSUMS=1`
    - **Read-only MCP**: `--tools batch_search,quick_outline,read_slices` (or `AGY_FAST_TOOLS`)
-   - **Pinned install**: clone a specific tag (`git checkout v0.3.5 && ./install.sh`) or run `npx agy-fast-neo@0.3.5` instead of tracking `main`.
+   - **Pinned install**: clone a specific tag (`git checkout v1.0.0 && ./install.sh`) or run `npx agy-fast-neo@1.0.0` instead of tracking `main`.
 
 ## Reporting a Vulnerability
 

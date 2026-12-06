@@ -68,16 +68,21 @@ export interface BenchmarkMetrics {
   streamWaitSec: number;
   toolExecTimeSec: number;
   totalOutputTokens: number;
+  totalInputTokens: number;
+  totalCacheReadTokens: number;
   effectiveTps: number;
   editFileCalls: number;
   redundantSameTurnEditFileCalls: number;
   runCommandCalls: number;
   readonlySearchRunCommandCalls: number;
   agyFastToolCalls: Record<string, number>;
+  agyFastPluginBreakdown: { neo: number; legacy: number };
   agyEagerCalls: number;
   agyLazyCalls: number;
   agyCliCalls: number;
   runChecksFullModeCalls: number;
+  runChecksBuildFullCalls: number;
+  runChecksDiagnosticFullCalls: number;
   runChecksSingleCommandCalls: number;
   mcpSpillCalls: number;
   agyTruncatedCalls: number;
@@ -111,6 +116,16 @@ export interface BenchmarkMetrics {
   emptySummaryWithHiddenThinkingRatio: number;
   soloUiProgressTurns: number;
   avgCacheHitRate: number;
+  weightedCacheHitRate: number;
+  modelTokenBreakdown: Record<
+    string,
+    {
+      turns: number;
+      inputTokens: number;
+      cacheReadTokens: number;
+      outputTokens: number;
+    }
+  >;
   over60sGapRatio: number;
   longSse60sTurns: number;
   longSse120sTurns: number;
@@ -121,6 +136,7 @@ export interface BenchmarkMetrics {
 export interface CacheMissAttribution {
   total: number;
   planModeSwitch: number;
+  orchestratorDeltaSync: number;
   modelSwitch: number;
   errorRetry: number;
   activeSlowGap: number;
@@ -1294,6 +1310,24 @@ function extractAgyFastToolName(call: TranscriptToolCall): string | null {
   return m?.[1] ?? null;
 }
 
+function extractAgyFastPluginFlavor(
+  call: TranscriptToolCall,
+  cliRawCmd?: string,
+): "neo" | "legacy" {
+  if (cliRawCmd) {
+    return /agy-fast-neo/i.test(cliRawCmd) ? "neo" : "legacy";
+  }
+  const name = call.name ?? "";
+  if (name === "call_mcp_tool") {
+    const callArgs = getCallArgs(call);
+    const serverName = unwrapJsonString(
+      callArgs?.ServerName ?? callArgs?.serverName ?? callArgs?.server_name ?? "",
+    );
+    return /agy-fast-neo/i.test(serverName) ? "neo" : "legacy";
+  }
+  return /agy-fast-neo/i.test(name) ? "neo" : "legacy";
+}
+
 function sessionHasStartupSnapshot(steps: TranscriptStep[]): boolean {
   const identitySteps = fullSessionStepsMap.get(steps) ?? steps;
   for (const step of identitySteps) {
@@ -1450,8 +1484,20 @@ function countMcpLogicalOps(
   return 1;
 }
 
+const BUILD_CHECK_COMMAND_RE =
+  /\b(tsc|cargo\s+(?:test|check|build|clippy)|npm\s+(?:test|run\s+(?:test|build|lint|typecheck))|pytest|jest|vitest|eslint|go\s+test|make)\b/i;
+
+function classifyRunChecksFullKind(
+  commandTexts: string[],
+): "build" | "diagnostic" {
+  return commandTexts.some((c) => BUILD_CHECK_COMMAND_RE.test(c))
+    ? "build"
+    : "diagnostic";
+}
+
 interface RunChecksInspection {
   isFullMode: boolean;
+  fullKind?: "build" | "diagnostic";
   isSingleCommand: boolean;
   commandCount: number | null;
 }
@@ -1467,17 +1513,37 @@ function inspectMcpRunChecks(
   const modeStr = typeof modeVal === "string" ? unwrapJsonString(modeVal).trim() : "";
   const isFullMode = modeStr === "full";
   if (corrupted) {
-    return { isFullMode, isSingleCommand: false, commandCount: null };
+    return {
+      isFullMode,
+      ...(isFullMode ? { fullKind: "diagnostic" as const } : {}),
+      isSingleCommand: false,
+      commandCount: null,
+    };
   }
   const cmds = maybeParseJsonValue(inner.commands);
   if (Array.isArray(cmds) && cmds.length > 0) {
+    const cmdTexts = cmds
+      .map((c) =>
+        typeof c === "string"
+          ? c
+          : isPlainRecord(c) && typeof c.command === "string"
+            ? c.command
+            : "",
+      )
+      .filter(Boolean);
     return {
       isFullMode,
+      ...(isFullMode ? { fullKind: classifyRunChecksFullKind(cmdTexts) } : {}),
       isSingleCommand: cmds.length === 1,
       commandCount: cmds.length,
     };
   }
-  return { isFullMode, isSingleCommand: false, commandCount: null };
+  return {
+    isFullMode,
+    ...(isFullMode ? { fullKind: "diagnostic" as const } : {}),
+    isSingleCommand: false,
+    commandCount: null,
+  };
 }
 
 function splitLongFlag(raw: string, valueFlags: ReadonlySet<string>): {
@@ -1594,8 +1660,10 @@ function inspectCliRunChecks(args: string[]): RunChecksInspection {
       : positionalCount > 0
         ? positionalCount
         : null;
+  const isFullMode = effectiveMode === "full";
   return {
-    isFullMode: effectiveMode === "full",
+    isFullMode,
+    ...(isFullMode ? { fullKind: classifyRunChecksFullKind(args) } : {}),
     isSingleCommand: commandCount === 1,
     commandCount,
   };
@@ -2163,6 +2231,8 @@ export function analyzeTranscriptSessions(
   let streamWaitSec = 0;
   let toolExecTimeSec = 0;
   let totalOutputTokens = 0;
+  let totalInputTokens = 0;
+  let totalCacheReadTokens = 0;
   let timedOutputTokens = 0;
   let editFileCalls = 0;
   let redundantSameTurnEditFileCalls = 0;
@@ -2175,10 +2245,13 @@ export function analyzeTranscriptSessions(
     quick_outline: 0,
     run_checks: 0,
   };
+  const agyFastPluginBreakdown = { neo: 0, legacy: 0 };
   let agyEagerCalls = 0;
   let agyLazyCalls = 0;
   let agyCliCalls = 0;
   let runChecksFullModeCalls = 0;
+  let runChecksBuildFullCalls = 0;
+  let runChecksDiagnosticFullCalls = 0;
   let runChecksSingleCommandCalls = 0;
   let mcpSpillCalls = 0;
   let agyTruncatedCalls = 0;
@@ -2214,6 +2287,15 @@ export function analyzeTranscriptSessions(
   let soloUiProgressTurns = 0;
   let cacheHitSum = 0;
   let cacheHitCount = 0;
+  const modelTokenBreakdown: Record<
+    string,
+    {
+      turns: number;
+      inputTokens: number;
+      cacheReadTokens: number;
+      outputTokens: number;
+    }
+  > = {};
   let turnGapsTotal = 0;
   let turnGapsOver60s = 0;
   let longSse60sTurns = 0;
@@ -2222,6 +2304,7 @@ export function analyzeTranscriptSessions(
   const cacheMissAttribution: CacheMissAttribution = {
     total: 0,
     planModeSwitch: 0,
+    orchestratorDeltaSync: 0,
     modelSwitch: 0,
     errorRetry: 0,
     activeSlowGap: 0,
@@ -2261,6 +2344,7 @@ export function analyzeTranscriptSessions(
     let betweenCachePlanNotice = false;
     let betweenCacheError = false;
     let missStreak = 0;
+    const lastCtxByModel = new Map<string, number>();
 
     const flushMissStreak = (): void => {
       if (missStreak >= 3) {
@@ -2342,6 +2426,24 @@ export function analyzeTranscriptSessions(
         typeof step.model === "string" && step.model.trim()
           ? step.model.trim()
           : null;
+      if (ctxTok > 0) {
+        totalInputTokens += safeInTok;
+        totalCacheReadTokens += safeCacheTok;
+      }
+      if (curModel && (ctxTok > 0 || safeOutTok > 0)) {
+        const entry =
+          modelTokenBreakdown[curModel] ??
+          (modelTokenBreakdown[curModel] = {
+            turns: 0,
+            inputTokens: 0,
+            cacheReadTokens: 0,
+            outputTokens: 0,
+          });
+        entry.turns += 1;
+        entry.inputTokens += safeInTok;
+        entry.cacheReadTokens += safeCacheTok;
+        entry.outputTokens += safeOutTok;
+      }
       const calls = Array.isArray(step.tool_calls) ? step.tool_calls : [];
 
       if (safeOutTok > 0) {
@@ -2409,16 +2511,12 @@ export function analyzeTranscriptSessions(
             prevCacheCtxTok >= 30_000 && ctxTok < prevCacheCtxTok * 0.78;
           if (isCompacted) {
             flushMissStreak();
+            lastCtxByModel.clear();
             cacheMissAttribution.compactionResets += 1;
           } else if (prevCacheCtxTok >= 10_000 && ctxTok >= 10_000) {
             const hitRate = safeCacheTok / ctxTok;
             const retainedRatio = safeCacheTok / prevCacheCtxTok;
             if (hitRate < 0.5 && retainedRatio < 0.75) {
-              cacheMissAttribution.total += 1;
-              missStreak += 1;
-              if (missStreak > cacheMissAttribution.maxConsecutiveMisses) {
-                cacheMissAttribution.maxConsecutiveMisses = missStreak;
-              }
               const rawGapSec =
                 prevCachePlannerMs !== null && tPlanner !== null
                   ? (tPlanner - prevCachePlannerMs) / 1000
@@ -2426,29 +2524,47 @@ export function analyzeTranscriptSessions(
               const validGapSec =
                 rawGapSec !== null && rawGapSec >= 0 ? rawGapSec : null;
 
-              if (prevCacheHadPlanSwitch || betweenCachePlanNotice) {
-                cacheMissAttribution.planModeSwitch += 1;
-              } else if (prevCacheModel && curModel && prevCacheModel !== curModel) {
-                cacheMissAttribution.modelSwitch += 1;
-              } else if (betweenCacheError) {
-                cacheMissAttribution.errorRetry += 1;
-              } else if (validGapSec !== null && validGapSec >= 60) {
-                if (
-                  betweenCacheUserInput ||
-                  !prevCacheHadCalls ||
-                  prevCacheHadBlockingTool
-                ) {
-                  cacheMissAttribution.idleOrWaitGap += 1;
-                } else {
-                  cacheMissAttribution.activeSlowGap += 1;
-                }
-              } else if (
-                !prevCacheHadCalls &&
-                (betweenCacheSysMsg || betweenCacheUserInput)
-              ) {
-                cacheMissAttribution.asyncWakeupFast += 1;
+              const prevSameModelCtx = curModel ? lastCtxByModel.get(curModel) : undefined;
+              const isDualCacheDeltaSync =
+                (prevCacheHadPlanSwitch || betweenCachePlanNotice) &&
+                prevSameModelCtx !== undefined &&
+                prevSameModelCtx >= 10_000 &&
+                safeCacheTok >= prevSameModelCtx * 0.85;
+
+              if (isDualCacheDeltaSync) {
+                flushMissStreak();
+                cacheMissAttribution.orchestratorDeltaSync += 1;
               } else {
-                cacheMissAttribution.fastReplicaOrPrefixMiss += 1;
+                cacheMissAttribution.total += 1;
+                missStreak += 1;
+                if (missStreak > cacheMissAttribution.maxConsecutiveMisses) {
+                  cacheMissAttribution.maxConsecutiveMisses = missStreak;
+                }
+
+                if (prevCacheHadPlanSwitch || betweenCachePlanNotice) {
+                  cacheMissAttribution.planModeSwitch += 1;
+                } else if (prevCacheModel && curModel && prevCacheModel !== curModel) {
+                  cacheMissAttribution.modelSwitch += 1;
+                } else if (betweenCacheError) {
+                  cacheMissAttribution.errorRetry += 1;
+                } else if (validGapSec !== null && validGapSec >= 60) {
+                  if (
+                    betweenCacheUserInput ||
+                    !prevCacheHadCalls ||
+                    prevCacheHadBlockingTool
+                  ) {
+                    cacheMissAttribution.idleOrWaitGap += 1;
+                  } else {
+                    cacheMissAttribution.activeSlowGap += 1;
+                  }
+                } else if (
+                  !prevCacheHadCalls &&
+                  (betweenCacheSysMsg || betweenCacheUserInput)
+                ) {
+                  cacheMissAttribution.asyncWakeupFast += 1;
+                } else {
+                  cacheMissAttribution.fastReplicaOrPrefixMiss += 1;
+                }
               }
             } else {
               flushMissStreak();
@@ -2461,6 +2577,9 @@ export function analyzeTranscriptSessions(
           }
         }
 
+        if (curModel) {
+          lastCtxByModel.set(curModel, ctxTok);
+        }
         prevCacheCtxTok = ctxTok;
         prevCachePlannerMs = tPlanner;
         prevCacheModel = curModel;
@@ -2537,6 +2656,7 @@ export function analyzeTranscriptSessions(
             if (cliInv && agyFastToolCalls[cliInv.tool] !== undefined) {
               const cliFastTool = cliInv.tool;
               agyFastToolCalls[cliFastTool] = (agyFastToolCalls[cliFastTool] ?? 0) + 1;
+              agyFastPluginBreakdown[extractAgyFastPluginFlavor(call, cmd)] += 1;
               agyCliCalls += 1;
               sessionFastCalls += 1;
               mcpCallsThisTurn += 1;
@@ -2550,7 +2670,11 @@ export function analyzeTranscriptSessions(
                   ? inspectCliRunChecks(cliInv.args)
                   : undefined;
               if (rcInfo) {
-                if (rcInfo.isFullMode) runChecksFullModeCalls += 1;
+                if (rcInfo.isFullMode) {
+                  runChecksFullModeCalls += 1;
+                  if (rcInfo.fullKind === "build") runChecksBuildFullCalls += 1;
+                  else runChecksDiagnosticFullCalls += 1;
+                }
                 if (rcInfo.isSingleCommand) runChecksSingleCommandCalls += 1;
               }
               const cliOps = countCliLogicalOps(cliInv, rcInfo);
@@ -2568,6 +2692,7 @@ export function analyzeTranscriptSessions(
             const fastTool = extractAgyFastToolName(call);
             if (fastTool && agyFastToolCalls[fastTool] !== undefined) {
               agyFastToolCalls[fastTool] = (agyFastToolCalls[fastTool] ?? 0) + 1;
+              agyFastPluginBreakdown[extractAgyFastPluginFlavor(call)] += 1;
               if (name === "call_mcp_tool") {
                 agyLazyCalls += 1;
               } else {
@@ -2585,7 +2710,11 @@ export function analyzeTranscriptSessions(
               const inner = extractAgyFastInnerArgs(call);
               if (fastTool === "run_checks") {
                 const rcInfo = inspectMcpRunChecks(inner, corrupted);
-                if (rcInfo.isFullMode) runChecksFullModeCalls += 1;
+                if (rcInfo.isFullMode) {
+                  runChecksFullModeCalls += 1;
+                  if (rcInfo.fullKind === "build") runChecksBuildFullCalls += 1;
+                  else runChecksDiagnosticFullCalls += 1;
+                }
                 if (rcInfo.isSingleCommand) runChecksSingleCommandCalls += 1;
               }
               const ops = countMcpLogicalOps(fastTool, inner, corrupted);
@@ -2918,16 +3047,21 @@ export function analyzeTranscriptSessions(
     streamWaitSec: round2(streamWaitSec),
     toolExecTimeSec: round2(toolExecTimeSec),
     totalOutputTokens,
+    totalInputTokens,
+    totalCacheReadTokens,
     effectiveTps: activeTimeSec > 0 ? round2(timedOutputTokens / activeTimeSec) : 0,
     editFileCalls,
     redundantSameTurnEditFileCalls,
     runCommandCalls,
     readonlySearchRunCommandCalls,
     agyFastToolCalls,
+    agyFastPluginBreakdown,
     agyEagerCalls,
     agyLazyCalls,
     agyCliCalls,
     runChecksFullModeCalls,
+    runChecksBuildFullCalls,
+    runChecksDiagnosticFullCalls,
     runChecksSingleCommandCalls,
     mcpSpillCalls,
     agyTruncatedCalls,
@@ -2965,6 +3099,11 @@ export function analyzeTranscriptSessions(
         : 0,
     soloUiProgressTurns,
     avgCacheHitRate: cacheHitCount > 0 ? cacheHitSum / cacheHitCount : 0,
+    weightedCacheHitRate:
+      totalInputTokens + totalCacheReadTokens > 0
+        ? totalCacheReadTokens / (totalInputTokens + totalCacheReadTokens)
+        : 0,
+    modelTokenBreakdown,
     over60sGapRatio: turnGapsTotal > 0 ? turnGapsOver60s / turnGapsTotal : 0,
     longSse60sTurns,
     longSse120sTurns,
@@ -3404,6 +3543,19 @@ function formatRunChecksHygieneCell(m: BenchmarkMetrics): string {
   return `${m.runChecksFullModeCalls}/${rc} (${pct(m.runChecksFullModeCalls / rc)}) / ${m.runChecksSingleCommandCalls}/${rc} (${pct(m.runChecksSingleCommandCalls / rc)})`;
 }
 
+function formatModelBreakdownCell(m: BenchmarkMetrics): string | null {
+  const entries = Object.entries(m.modelTokenBreakdown);
+  if (entries.length < 2) return null;
+  return entries
+    .sort((a, b) => b[1].turns - a[1].turns)
+    .slice(0, 4)
+    .map(
+      ([model, s]) =>
+        `${model}:${s.turns}T(in:${Math.round(s.inputTokens / 1000)}k,ca:${Math.round(s.cacheReadTokens / 1000)}k,out:${Math.round(s.outputTokens / 1000)}k)`,
+    )
+    .join("; ");
+}
+
 function formatLogicalOpsCell(m: BenchmarkMetrics): string {
   const fastTotal = Object.values(m.agyFastToolCalls).reduce((a, b) => a + b, 0);
   return fastTotal > 0
@@ -3426,6 +3578,11 @@ export function formatMetricsMarkdown(m: BenchmarkMetrics): string {
     m.mediaLoadedCount > 0
       ? `${m.multimodalHighCtxTurns} (tool:${m.multimodalHighCtxToolTurns}, user-only:${m.multimodalHighCtxUserOnlyTurns}; ${m.mediaLoadedCount} media: user:${m.userMediaCount}, tool:${m.toolMediaCount})`
       : `${m.multimodalHighCtxTurns} (${m.mediaLoadedCount} media)`;
+  const modelBreakdownCell = formatModelBreakdownCell(m);
+  const pluginFlavorSuffix =
+    m.agyFastPluginBreakdown.neo > 0 && m.agyFastPluginBreakdown.legacy > 0
+      ? `; neo:${m.agyFastPluginBreakdown.neo}, legacy:${m.agyFastPluginBreakdown.legacy}`
+      : "";
 
   return [
     "# agy-fast Transcript Benchmark",
@@ -3471,6 +3628,8 @@ export function formatMetricsMarkdown(m: BenchmarkMetrics): string {
       ? [`| Solo UI-progress turns (update_focus/update_steps) | ${m.soloUiProgressTurns} |`]
       : []),
     `| Average Prompt Cache hit rate | ${pct(m.avgCacheHitRate)} |`,
+    `| Weighted Prompt Cache hit rate (raw tokens) | ${pct(m.weightedCacheHitRate)} (in:${m.totalInputTokens.toLocaleString("en-US")}, cache:${m.totalCacheReadTokens.toLocaleString("en-US")}, out:${m.totalOutputTokens.toLocaleString("en-US")}) |`,
+    ...(modelBreakdownCell ? [`| Model token breakdown | ${modelBreakdownCell} |`] : []),
     `| Turn gaps > 60s | ${pct(m.over60sGapRatio)} |`,
     ...(m.longSse60sTurns > 0
       ? [`| Long SSE turns (>=60s / >=120s) | ${m.longSse60sTurns} / ${m.longSse120sTurns} |`]
@@ -3479,10 +3638,15 @@ export function formatMetricsMarkdown(m: BenchmarkMetrics): string {
       ? [`| Network/SSE disconnect errors | ${m.networkErrorCount} |`]
       : []),
     ...formatCacheMissRows(m.cacheMissAttribution),
-    `| agy-fast tool calls | ${fastTotal} (search:${m.agyFastToolCalls.batch_search}, edit:${m.agyFastToolCalls.apply_edits}, slice:${m.agyFastToolCalls.read_slices}, outline:${m.agyFastToolCalls.quick_outline ?? 0}, check:${rcTotal}; eager:${m.agyEagerCalls}, lazy:${m.agyLazyCalls}${m.agyCliCalls > 0 ? `, cli:${m.agyCliCalls}` : ""}) |`,
+    `| agy-fast tool calls | ${fastTotal} (search:${m.agyFastToolCalls.batch_search}, edit:${m.agyFastToolCalls.apply_edits}, slice:${m.agyFastToolCalls.read_slices}, outline:${m.agyFastToolCalls.quick_outline ?? 0}, check:${rcTotal}; eager:${m.agyEagerCalls}, lazy:${m.agyLazyCalls}${m.agyCliCalls > 0 ? `, cli:${m.agyCliCalls}` : ""}${pluginFlavorSuffix}) |`,
     `| agy-fast health (spills / budget-truncs / max-results / errs / verify-fails) | ${m.mcpSpillCalls} / ${m.agyTruncatedCalls} / ${m.agyMaxResultsCappedCalls} / ${m.agyErrorCalls} / ${m.agyVerifyFailedCalls} |`,
     ...(rcTotal > 0
       ? [`| run_checks hygiene (full-mode / single-cmd) | ${formatRunChecksHygieneCell(m)} |`]
+      : []),
+    ...(rcTotal > 0 && m.runChecksFullModeCalls > 0
+      ? [
+          `| run_checks full-mode split (build / diagnostic) | ${m.runChecksBuildFullCalls} / ${m.runChecksDiagnosticFullCalls} |`,
+        ]
       : []),
     ...(m.agyUnpairedResultCalls > 0
       ? [`| agy-fast unpaired results | ${m.agyUnpairedResultCalls} |`]
@@ -3504,9 +3668,15 @@ export function formatMetricsMarkdown(m: BenchmarkMetrics): string {
 
 function formatCacheMissRows(a: CacheMissAttribution): string[] {
   const rows: string[] = [];
-  if (a.total > 0 || a.compactionResets > 0 || a.contextDilutionTurns > 0) {
+  if (
+    a.total > 0 ||
+    a.compactionResets > 0 ||
+    a.contextDilutionTurns > 0 ||
+    a.orchestratorDeltaSync > 0
+  ) {
     const extras: string[] = [];
     if (a.modelSwitch > 0) extras.push(`model:${a.modelSwitch}`);
+    if (a.orchestratorDeltaSync > 0) extras.push(`orch-sync:${a.orchestratorDeltaSync}`);
     if (a.compactionResets > 0) extras.push(`compact:${a.compactionResets}`);
     if (a.contextDilutionTurns > 0) extras.push(`dilute:${a.contextDilutionTurns}`);
     const extraSuffix = extras.length > 0 ? `; ${extras.join(", ")}` : "";

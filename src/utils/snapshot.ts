@@ -98,7 +98,7 @@ export function formatRuleLimitNotice(
   const sizeKb = (top.bytes / 1024).toFixed(1);
   const truncKb = (top.truncatedBytes / 1024).toFixed(1);
   const extra = oversized.length > 1 ? ` (+${oversized.length - 1} more)` : "";
-  return `[agy-fast rule-limit] ${top.relPath} is ${sizeKb}KB (>${limitBytes}B cap on Antigravity Desktop v2.34-v2.36 / CLI v1.5.x; tail ~${truncKb}KB silently truncated${extra} — read tail via read_file if needed & advise splitting).`;
+  return `[agy-fast rule-limit] ${top.relPath} is ${sizeKb}KB (>${limitBytes}B cap in Antigravity's ${limitBytes}B per-file rule cap; tail ~${truncKb}KB silently truncated${extra} — read tail via read_file if needed & advise splitting).`;
 }
 
 export const ACTIVE_HANDOFF_MAX_BYTES = 512 * 1024;
@@ -146,8 +146,10 @@ export async function detectActiveHandoffFile(
     return null;
   }
 
-  for (const relPath of HANDOFF_CANDIDATES) {
-    if (performance.now() >= deadlineMs) return null;
+  const validCandidates: Array<{ info: ActiveHandoffInfo; priority: number }> = [];
+  for (let priority = 0; priority < HANDOFF_CANDIDATES.length; priority++) {
+    const relPath = HANDOFF_CANDIDATES[priority]!;
+    if (performance.now() >= deadlineMs) break;
     const res = await raceWithDeadline(
       fs.lstat(path.join(workspaceDir, relPath)),
       deadlineMs,
@@ -157,13 +159,23 @@ export async function detectActiveHandoffFile(
     if (st.isSymbolicLink() || !st.isFile()) continue;
     if (st.size <= 0 || st.size > ACTIVE_HANDOFF_MAX_BYTES) continue;
     if (nowMs - st.mtimeMs > maxAgeMs) continue;
-    return {
-      relPath,
-      bytes: st.size,
-      mtimeMs: st.mtimeMs,
-    };
+    validCandidates.push({
+      info: {
+        relPath,
+        bytes: st.size,
+        mtimeMs: st.mtimeMs,
+      },
+      priority,
+    });
   }
-  return null;
+  if (validCandidates.length === 0) return null;
+  validCandidates.sort((a, b) => {
+    if (Math.abs(a.info.mtimeMs - b.info.mtimeMs) > 1000) {
+      return b.info.mtimeMs - a.info.mtimeMs;
+    }
+    return a.priority - b.priority;
+  });
+  return validCandidates[0]!.info;
 }
 
 export function formatHandoffNotice(

@@ -435,7 +435,7 @@ describe("auto-updater", () => {
       [INSTALL_SCRIPT, "update"],
       { env, encoding: "utf8" },
     );
-    assert.match(applyOut, /Updated agy-fast v0\.2\.0 -> v0\.3\.0/);
+    assert.match(applyOut, /Updated agy-fast-neo v0\.2\.0 -> v0\.3\.0/);
     assert.match(applyOut, /Synced T3 Code ACP \(abcd1234\)/);
     assert.match(applyOut, /Version\s+: v0\.3\.0/);
     assert.equal(await readInstalledVersion(pluginDir), "0.3.0");
@@ -1051,7 +1051,7 @@ rl.on("line", (line) => {
       [INSTALL_SCRIPT, "update", "--skip-version", "0.3.0", "--target", legacyDir],
       { env: { ...env, AGY_FAST_CACHE_DIR: legacyCache }, encoding: "utf8" },
     );
-    assert.match(legacySkipOut, /Skipped agy-fast v0\.3\.0/);
+    assert.match(legacySkipOut, /Skipped agy-fast-neo v0\.3\.0/);
     assert.equal(await readInstalledVersion(legacyDir), "0.2.0");
     assert.equal((await readUpdateState({ ...env, AGY_FAST_CACHE_DIR: legacyCache })).skippedVersion, "0.3.0");
 
@@ -1069,7 +1069,7 @@ rl.on("line", (line) => {
       [INSTALL_SCRIPT, "update", "--prompt", "--target", pluginDir],
       { env, input: "s\n", encoding: "utf8" },
     );
-    assert.match(skipPromptOut, /Skipped agy-fast v0\.3\.0/);
+    assert.match(skipPromptOut, /Skipped agy-fast-neo v0\.3\.0/);
     assert.equal((await readUpdateState(env)).skippedVersion, "0.3.0");
     assert.equal(await readInstalledVersion(pluginDir), "0.2.0");
 
@@ -1086,7 +1086,7 @@ rl.on("line", (line) => {
       [INSTALL_SCRIPT, "update", "--prompt", "--target", pluginDir],
       { env, input: "y\n", encoding: "utf8" },
     );
-    assert.match(acceptOut, /Updated agy-fast v0\.2\.0 -> v0\.3\.0/);
+    assert.match(acceptOut, /Updated agy-fast-neo v0\.2\.0 -> v0\.3\.0/);
     assert.equal(await readInstalledVersion(pluginDir), "0.3.0");
 
     // 4. P1-1: update --prompt when already up-to-date STILL applies --tool-loading AND syncs T3 Code ACP isolated profile

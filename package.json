@@ -1,6 +1,6 @@
 {
   "name": "agy-fast-neo",
-  "version": "0.3.5",
+  "version": "1.0.0",
   "description": "Policy-compliant latency and tool-call accelerator plugin for Google Antigravity",
   "type": "module",
   "author": "VIE-NguyenThanhTam (based on agy-fast by inkwhite)",

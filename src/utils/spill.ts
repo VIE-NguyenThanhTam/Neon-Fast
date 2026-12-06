@@ -39,7 +39,10 @@ export function isSpillEnabled(
   env: NodeJS.ProcessEnv = process.env,
   platform: NodeJS.Platform = process.platform,
 ): boolean {
-  const raw = getEnvValue(env, "AGY_FAST_SPILL", platform)?.trim().toLowerCase();
+  const raw = (
+    getEnvValue(env, "AGY_FAST_NEO_SPILL", platform) ??
+    getEnvValue(env, "AGY_FAST_SPILL", platform)
+  )?.trim().toLowerCase();
   if (!raw) return true;
   return !DISABLED_VALUES.has(raw);
 }
@@ -84,7 +87,10 @@ function resolveSpillPaths(
   env: NodeJS.ProcessEnv = process.env,
   platform: NodeJS.Platform = process.platform,
 ): ResolvedSpillPaths | null {
-  const customCache = getEnvValue(env, "AGY_FAST_CACHE_DIR", platform)?.trim();
+  const customCache = (
+    getEnvValue(env, "AGY_FAST_NEO_CACHE_DIR", platform) ??
+    getEnvValue(env, "AGY_FAST_CACHE_DIR", platform)
+  )?.trim();
   if (customCache) {
     if (hasUnsafeControlChars(customCache)) return null;
     const cacheDir = path.resolve(customCache);

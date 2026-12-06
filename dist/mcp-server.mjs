@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// agy-fast MCP Stdio Server (bundled zero-dependency ESM)
+// agy-fast-neo MCP Stdio Server (bundled zero-dependency ESM)
 
 
 // src/cli-runner.ts
@@ -2518,7 +2518,7 @@ function getEnvValue(env, key, platform = process.platform) {
   return void 0;
 }
 function isSpillEnabled(env = process.env, platform = process.platform) {
-  const raw = getEnvValue(env, "AGY_FAST_SPILL", platform)?.trim().toLowerCase();
+  const raw = (getEnvValue(env, "AGY_FAST_NEO_SPILL", platform) ?? getEnvValue(env, "AGY_FAST_SPILL", platform))?.trim().toLowerCase();
   if (!raw) return true;
   return !DISABLED_VALUES.has(raw);
 }
@@ -2547,7 +2547,7 @@ function hasUnsafeControlChars(p) {
   return p.includes("\n") || p.includes("\r") || p.includes("\0");
 }
 function resolveSpillPaths(env = process.env, platform = process.platform) {
-  const customCache = getEnvValue(env, "AGY_FAST_CACHE_DIR", platform)?.trim();
+  const customCache = (getEnvValue(env, "AGY_FAST_NEO_CACHE_DIR", platform) ?? getEnvValue(env, "AGY_FAST_CACHE_DIR", platform))?.trim();
   if (customCache) {
     if (hasUnsafeControlChars(customCache)) return null;
     const cacheDir2 = path3.resolve(customCache);
@@ -3717,13 +3717,14 @@ function isOutsideCwdWriteAllowed(env = process.env) {
   let raw;
   if (process.platform === "win32") {
     for (const [key, value] of Object.entries(env)) {
-      if (key.toUpperCase() === "AGY_FAST_ALLOW_OUTSIDE_CWD") {
+      const upper = key.toUpperCase();
+      if (upper === "AGY_FAST_NEO_ALLOW_OUTSIDE_CWD" || upper === "AGY_FAST_ALLOW_OUTSIDE_CWD") {
         raw = value;
-        break;
+        if (upper === "AGY_FAST_NEO_ALLOW_OUTSIDE_CWD") break;
       }
     }
   } else {
-    raw = env.AGY_FAST_ALLOW_OUTSIDE_CWD;
+    raw = env.AGY_FAST_NEO_ALLOW_OUTSIDE_CWD ?? env.AGY_FAST_ALLOW_OUTSIDE_CWD;
   }
   const norm = (raw ?? "").trim().toLowerCase();
   return norm === "1" || norm === "true" || norm === "yes" || norm === "on";
@@ -11207,7 +11208,7 @@ function resolveCliToolAlias(name) {
 }
 function formatCliUsage() {
   return [
-    "agy-fast direct CLI mode (for Swarm workers, scripts, and non-MCP environments)",
+    "agy-fast-neo direct CLI mode (for Swarm workers, scripts, and non-MCP environments)",
     "",
     "Usage:",
     "  node <plugin>/dist/mcp-server.mjs --cli <command> [options] [args...]",
@@ -12765,7 +12766,7 @@ function detectHostIdentity(signals = {}) {
   const rawClientName = typeof signals.clientInfo?.name === "string" && signals.clientInfo.name.trim() ? signals.clientInfo.name.trim() : void 0;
   const rawClientVersion = typeof signals.clientInfo?.version === "string" && signals.clientInfo.version.trim() ? signals.clientInfo.version.trim() : void 0;
   const modelName = typeof signals.modelName === "string" && signals.modelName.trim() ? signals.modelName.trim() : void 0;
-  const override = parseHostOverride(env.AGY_FAST_HOST);
+  const override = parseHostOverride(env.AGY_FAST_NEO_HOST || env.AGY_FAST_HOST);
   if (override) {
     return {
       surface: override.surface,
@@ -12851,7 +12852,8 @@ function resolveHostCompat(signals = {}, rules = HOST_COMPAT_RULES) {
     if (rule.inlineMaxBytes !== void 0) inlineMaxBytes = rule.inlineMaxBytes;
     if (rule.reason) reasons.push(rule.reason);
   }
-  const envMode = parseEditsFormatMode(env.AGY_FAST_EDITS_FORMAT);
+  const envModeRaw = env.AGY_FAST_NEO_EDITS_FORMAT || env.AGY_FAST_EDITS_FORMAT;
+  const envMode = parseEditsFormatMode(envModeRaw);
   const cfgMode = parseEditsFormatMode(signals.configEditsFormat);
   let editsFormat = "array";
   let editsFormatSource = "token-saving-default";
@@ -12859,11 +12861,11 @@ function resolveHostCompat(signals = {}, rules = HOST_COMPAT_RULES) {
   if (envMode === "array" || envMode === "string") {
     editsFormat = envMode;
     editsFormatSource = "env-override";
-    reason = `Forced by AGY_FAST_EDITS_FORMAT=${envMode}`;
+    reason = `Forced by ${env.AGY_FAST_NEO_EDITS_FORMAT ? "AGY_FAST_NEO_EDITS_FORMAT" : "AGY_FAST_EDITS_FORMAT"}=${envMode}`;
   } else if (envMode !== "auto" && (cfgMode === "array" || cfgMode === "string")) {
     editsFormat = cfgMode;
     editsFormatSource = "config-override";
-    reason = `Configured in agy-fast config.json (editsFormat=${cfgMode})`;
+    reason = `Configured in agy-fast-neo config.json (editsFormat=${cfgMode})`;
   } else if (ruleEditsFormat !== void 0) {
     editsFormat = ruleEditsFormat;
     editsFormatSource = "compat-rule";
@@ -12879,7 +12881,7 @@ function resolveHostCompat(signals = {}, rules = HOST_COMPAT_RULES) {
   };
 }
 function getConfigPath(env = process.env) {
-  const custom = env.AGY_FAST_CACHE_DIR?.trim();
+  const custom = env.AGY_FAST_NEO_CACHE_DIR?.trim() || env.AGY_FAST_CACHE_DIR?.trim();
   const home = process.platform === "win32" ? env.USERPROFILE || env.HOME || os4.homedir() : env.HOME || env.USERPROFILE || os4.homedir();
   const cacheDir = custom ? path7.resolve(custom) : path7.join(home, ".gemini", "cache", "agy-fast-neo");
   return path7.join(cacheDir, "config.json");
@@ -12994,7 +12996,7 @@ function detectPluginInstallDir(candidateDir, scriptPluginRoot, env = process.en
 }
 
 // src/mcp-server-core.ts
-var SERVER_VERSION = "0.3.5";
+var SERVER_VERSION = "1.0.0";
 var DEFAULT_PLUGIN_ROOT = path9.resolve(
   path9.dirname(fileURLToPath2(import.meta.url)),
   ".."
@@ -13140,10 +13142,11 @@ function parseMcpServerCliArgs(argv, env = process.env) {
     };
   }
   if (tools === void 0) {
-    const envTools = env.AGY_FAST_TOOLS?.trim();
+    const envTools = env.AGY_FAST_NEO_TOOLS?.trim() || env.AGY_FAST_TOOLS?.trim();
     if (envTools) {
+      const envName = env.AGY_FAST_NEO_TOOLS?.trim() ? "AGY_FAST_NEO_TOOLS" : "AGY_FAST_TOOLS";
       try {
-        tools = parseToolFilter(envTools, "AGY_FAST_TOOLS");
+        tools = parseToolFilter(envTools, envName);
       } catch (err) {
         return {
           ok: false,
@@ -13181,9 +13184,9 @@ function printMcpServerHelp() {
       "Options:",
       "  --tools <list>",
       "      Comma-separated subset of MCP tools to expose",
-      `      (valid: ${ALL_MCP_TOOLS.join(", ")}; env: AGY_FAST_TOOLS).`,
+      `      (valid: ${ALL_MCP_TOOLS.join(", ")}; env: AGY_FAST_NEO_TOOLS / AGY_FAST_TOOLS).`,
       "  --schema-compat <standard|minimal>",
-      "      Schema keyword profile for tools/list (env: AGY_FAST_SCHEMA_COMPAT).",
+      "      Schema keyword profile for tools/list (env: AGY_FAST_NEO_SCHEMA_COMPAT / AGY_FAST_SCHEMA_COMPAT).",
       "      'minimal' strips constraint/annotation keywords (minimum/maximum/minItems/maxItems/additionalProperties/default)",
       "      for strict JSON Schema subset hosts while keeping all runtime checks intact.",
       "  -h, --help",
@@ -13415,7 +13418,9 @@ function createAgyFastServer(options = {}) {
   const savedEditsFormat = options.configEditsFormat ?? readSavedEditsFormatSync(env);
   const selectedTools = options.tools !== void 0 ? normalizeProvidedTools(options.tools) : void 0;
   const shouldRegister = (name) => !selectedTools || selectedTools.has(name);
-  const schemaCompat = options.schemaCompat ?? parseSchemaCompatMode(env.AGY_FAST_SCHEMA_COMPAT) ?? "standard";
+  const schemaCompat = options.schemaCompat ?? parseSchemaCompatMode(
+    env.AGY_FAST_NEO_SCHEMA_COMPAT || env.AGY_FAST_SCHEMA_COMPAT
+  ) ?? "standard";
   const applySchemaCompat = (def) => schemaCompat === "minimal" ? { ...def, inputSchema: sanitizeSchemaToMinimalSubset(def.inputSchema) } : def;
   let hostCompat = resolveHostCompat({
     env,
@@ -13680,7 +13685,7 @@ function createAgyFastServer(options = {}) {
     server.registerTool(
       applySchemaCompat({
         name: "run_checks",
-        description: `Batch >=2 independent non-interactive shell cmds concurrently (1 lightweight cmd -> run_command). compact (def): 1-line pass summary + failures; full: passing stdout. Def: concurrency=4 (1..8), timeoutSec=60, maxChars=8000 (8800B max). Shared ${MCP_CALL_BUDGET_SEC}s budget (agy drops 180s). command.cwd overrides; name labels. Abs cwd if no roots/list.`,
+        description: `Batch >=2 independent non-interactive shell cmds concurrently (1 lightweight cmd -> run_command). Omit outputMode (defaults compact: 1-line pass summary + failures); pass "full" ONLY when exit-0 stdout is needed. Def: concurrency=4 (1..8), timeoutSec=60, maxChars=8000 (8800B max). Shared ${MCP_CALL_BUDGET_SEC}s budget (agy drops 180s). command.cwd overrides; name labels. Abs cwd if no roots/list.`,
         inputSchema: {
           type: "object",
           properties: {

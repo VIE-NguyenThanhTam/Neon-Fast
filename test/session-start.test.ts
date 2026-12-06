@@ -1320,7 +1320,7 @@ describe("session-start hook", () => {
       assert.ok(warnMsg);
       assert.ok(Buffer.byteLength(warnMsg, "utf8") <= 1500);
       assert.match(warnMsg, /\[agy-fast rule-limit\] AGENTS\.md/);
-      assert.match(warnMsg, /Desktop v2\.34-v2\.36 \/ CLI v1\.5\.x/);
+      assert.match(warnMsg, /24000B per-file rule cap/);
       assert.match(warnMsg, /\(\+1 more\)/);
     } finally {
       await fs.rm(tmpRuleWs, { recursive: true, force: true });
@@ -1391,6 +1391,13 @@ describe("session-start hook", () => {
       assert.equal(staleRes.code, 0);
       const staleMsg: string = JSON.parse(staleRes.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage;
       assert.doesNotMatch(staleMsg, /\[agy-fast handoff\]/);
+
+      // 5b. Newer handoff.md beats an older .agents/handoff.md (while respecting <=14d window)
+      const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+      await fs.utimes(agentsHandoff, twoDaysAgo, twoDaysAgo);
+      await fs.utimes(rootHandoff, nowDate, nowDate);
+      assert.equal((await detectActiveHandoffFile(tmpHandoffWs))?.relPath, "handoff.md");
+      await fs.utimes(rootHandoff, oldDate, oldDate);
 
       // Restore fresh .agents/handoff.md and verify live SessionStart hook emits [agy-fast handoff] <= 1500 B
       await fs.utimes(agentsHandoff, nowDate, nowDate);

@@ -1277,13 +1277,17 @@ function isOutsideCwdWriteAllowed(env: NodeJS.ProcessEnv = process.env): boolean
   let raw: string | undefined;
   if (process.platform === "win32") {
     for (const [key, value] of Object.entries(env)) {
-      if (key.toUpperCase() === "AGY_FAST_ALLOW_OUTSIDE_CWD") {
+      const upper = key.toUpperCase();
+      if (
+        upper === "AGY_FAST_NEO_ALLOW_OUTSIDE_CWD" ||
+        upper === "AGY_FAST_ALLOW_OUTSIDE_CWD"
+      ) {
         raw = value;
-        break;
+        if (upper === "AGY_FAST_NEO_ALLOW_OUTSIDE_CWD") break;
       }
     }
   } else {
-    raw = env.AGY_FAST_ALLOW_OUTSIDE_CWD;
+    raw = env.AGY_FAST_NEO_ALLOW_OUTSIDE_CWD ?? env.AGY_FAST_ALLOW_OUTSIDE_CWD;
   }
   const norm = (raw ?? "").trim().toLowerCase();
   return norm === "1" || norm === "true" || norm === "yes" || norm === "on";

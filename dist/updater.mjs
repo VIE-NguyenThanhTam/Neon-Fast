@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// agy-fast Background & CLI Auto-Updater (zero-dependency ESM)
+// agy-fast-neo Background & CLI Auto-Updater (zero-dependency ESM)
 
 
 // src/updater.ts
@@ -327,6 +327,7 @@ var UPDATER_RUNTIME_FILES = [
   "assets/logo.svg",
   "dist/mcp-server.mjs",
   "dist/session-start.mjs",
+  "dist/pre-invocation.mjs",
   "dist/benchmark.mjs",
   "dist/updater.mjs",
   "scripts/install.mjs",
@@ -396,7 +397,7 @@ function canonicalizePathForStateKey(targetPath, platform = process.platform) {
   return platform === "win32" || platform === "darwin" ? normalized.toLowerCase() : normalized;
 }
 function getUpdaterPaths(env = process.env, pluginDir) {
-  const custom = env.AGY_FAST_CACHE_DIR?.trim();
+  const custom = env.AGY_FAST_NEO_CACHE_DIR?.trim() || env.AGY_FAST_CACHE_DIR?.trim();
   const cacheDir = custom ? path2.resolve(custom) : path2.join(getHomeDir(env), ".gemini", "cache", "agy-fast-neo");
   let stateDir = cacheDir;
   if (!custom && pluginDir && pluginDir.trim()) {
@@ -544,13 +545,14 @@ function isChecksumsRequired(env = process.env) {
   let raw;
   if (process.platform === "win32") {
     for (const [key, value] of Object.entries(env)) {
-      if (key.toUpperCase() === "AGY_FAST_REQUIRE_CHECKSUMS") {
+      const upper = key.toUpperCase();
+      if (upper === "AGY_FAST_NEO_REQUIRE_CHECKSUMS" || upper === "AGY_FAST_REQUIRE_CHECKSUMS") {
         raw = value;
-        break;
+        if (upper === "AGY_FAST_NEO_REQUIRE_CHECKSUMS") break;
       }
     }
   } else {
-    raw = env.AGY_FAST_REQUIRE_CHECKSUMS;
+    raw = env.AGY_FAST_NEO_REQUIRE_CHECKSUMS ?? env.AGY_FAST_REQUIRE_CHECKSUMS;
   }
   const norm = (raw ?? "").trim().toLowerCase();
   return norm === "1" || norm === "true" || norm === "yes" || norm === "on";
@@ -851,19 +853,27 @@ async function applyToolLoadingToMcpConfig(pluginDir, mode) {
 }
 async function resolveUpdaterSettings(env = process.env) {
   const cfg = await readUpdaterConfig(env);
-  const envMode = parseAutoUpdateMode(env.AGY_FAST_AUTO_UPDATE);
+  const envMode = parseAutoUpdateMode(
+    env.AGY_FAST_NEO_AUTO_UPDATE ?? env.AGY_FAST_AUTO_UPDATE
+  );
   const cfgMode = parseAutoUpdateMode(cfg.autoUpdate);
   const mode = envMode ?? cfgMode ?? "notify";
-  const envHours = Number.parseFloat(env.AGY_FAST_UPDATE_INTERVAL_HOURS ?? "");
+  const envHours = Number.parseFloat(
+    env.AGY_FAST_NEO_UPDATE_INTERVAL_HOURS ?? env.AGY_FAST_UPDATE_INTERVAL_HOURS ?? ""
+  );
   const rawHours = Number.isFinite(envHours) && envHours >= 0.01 ? envHours : typeof cfg.checkIntervalHours === "number" && cfg.checkIntervalHours >= 0.01 ? cfg.checkIntervalHours : DEFAULT_CHECK_INTERVAL_HOURS;
   const checkIntervalHours = Math.max(0.01, Math.min(24 * 30, rawHours));
-  const envChan = parseUpdateChannel(env.AGY_FAST_UPDATE_CHANNEL);
+  const envChan = parseUpdateChannel(
+    env.AGY_FAST_NEO_UPDATE_CHANNEL ?? env.AGY_FAST_UPDATE_CHANNEL
+  );
   const cfgChan = parseUpdateChannel(cfg.channel);
   const channel = envChan ?? cfgChan ?? "release";
-  const envToolLoading = parseToolLoadingMode(env.AGY_FAST_TOOL_LOADING);
+  const envToolLoading = parseToolLoadingMode(
+    env.AGY_FAST_NEO_TOOL_LOADING ?? env.AGY_FAST_TOOL_LOADING
+  );
   const cfgToolLoading = parseToolLoadingMode(cfg.toolLoading);
   const toolLoading = envToolLoading ?? cfgToolLoading ?? "core";
-  const repoUrl = env.AGY_FAST_REPO?.trim() || cfg.repoUrl?.trim() || DEFAULT_REPO_URL;
+  const repoUrl = env.AGY_FAST_NEO_REPO?.trim() || env.AGY_FAST_REPO?.trim() || cfg.repoUrl?.trim() || DEFAULT_REPO_URL;
   return {
     mode,
     checkIntervalHours,
@@ -1160,6 +1170,7 @@ async function verifyStagedPlugin(stagingDir) {
   }
   const mcpPath = path2.join(stagingDir, "dist", "mcp-server.mjs");
   const cleanMcpEnv = { ...process.env };
+  delete cleanMcpEnv.AGY_FAST_NEO_TOOLS;
   delete cleanMcpEnv.AGY_FAST_TOOLS;
   const smokeOk = await new Promise((resolve) => {
     const child = spawn2(process.execPath, [mcpPath], {
@@ -1413,7 +1424,7 @@ async function runPluginUpdate(opts) {
         compareUrl,
         publishedAt: remote.publishedAt,
         installKind,
-        message: `agy-fast v${currentVersion} is already up to date.`
+        message: `agy-fast-neo v${currentVersion} is already up to date.`
       };
     }
     const isSkippedInBackground = Boolean(
@@ -1595,7 +1606,7 @@ async function runPluginUpdate(opts) {
         checksumVerified,
         publishedAt: remote.publishedAt,
         installKind,
-        message: `agy-fast v${currentVersion} is already up to date.`
+        message: `agy-fast-neo v${currentVersion} is already up to date.`
       };
     }
     if (installKind === "git-clone") {
@@ -1657,7 +1668,7 @@ async function runPluginUpdate(opts) {
       checksumVerified,
       publishedAt: remote.publishedAt,
       installKind,
-      message: `Updated agy-fast v${currentVersion} -> v${stagedCheck.version} (${installKind}${checksumVerified ? ", SHA-256 verified" : ""}).`
+      message: `Updated agy-fast-neo v${currentVersion} -> v${stagedCheck.version} (${installKind}${checksumVerified ? ", SHA-256 verified" : ""}).`
     };
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err);
@@ -1759,7 +1770,7 @@ async function main() {
     await clearSkippedVersion(process.env, opts.pluginDir);
     const res = {
       status: "cleared-skip",
-      message: "Cleared skipped agy-fast version preference."
+      message: "Cleared skipped agy-fast-neo version preference."
     };
     process.stdout.write(
       opts.json ? `${JSON.stringify(res, null, 2)}
@@ -1777,7 +1788,7 @@ async function main() {
     const res = {
       status: "skipped-version",
       skippedVersion: version,
-      message: `Skipped agy-fast v${version}. You will be notified again when a newer release is published.`
+      message: `Skipped agy-fast-neo v${version}. You will be notified again when a newer release is published.`
     };
     process.stdout.write(
       opts.json ? `${JSON.stringify(res, null, 2)}

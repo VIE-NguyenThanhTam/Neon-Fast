@@ -283,11 +283,11 @@ describe("installer --bin-shim", () => {
 
     const mcpHelpRes = runShimCommand("agy-fast-neo-mcp", ["--cli", "--help"], env);
     assert.equal(mcpHelpRes.status, 0, mcpHelpRes.stderr);
-    assert.match(mcpHelpRes.stdout, /agy-fast direct CLI mode/);
+    assert.match(mcpHelpRes.stdout, /agy-fast-neo direct CLI mode/);
 
     const forwardedMcpHelp = runShimCommand("agy-fast-neo", ["mcp", "--cli", "--help"], env);
     assert.equal(forwardedMcpHelp.status, 0, forwardedMcpHelp.stderr);
-    assert.match(forwardedMcpHelp.stdout, /agy-fast direct CLI mode/);
+    assert.match(forwardedMcpHelp.stdout, /agy-fast-neo direct CLI mode/);
   });
 
   it("includes ~/bin as a default user PATH bin directory alongside ~/.local/bin", async () => {
@@ -400,7 +400,7 @@ describe("installer --bin-shim", () => {
 
     const mcpRes = runShimCommand(mcpShim, ["--cli", "--help"], env);
     assert.equal(mcpRes.status, 0, mcpRes.stderr);
-    assert.match(mcpRes.stdout, /agy-fast direct CLI mode/);
+    assert.match(mcpRes.stdout, /agy-fast-neo direct CLI mode/);
   });
 
   it("prints a non-fatal actionable hint without modifying shell rc files when no user PATH bin dir exists", async () => {
@@ -911,7 +911,7 @@ describe("installer --bin-shim", () => {
       { env: unicodeEnv, encoding: "utf8" },
     );
     assert.equal(cliMcpForward.status, 0, cliMcpForward.stderr);
-    assert.match(cliMcpForward.stdout, /agy-fast direct CLI mode/);
+    assert.match(cliMcpForward.stdout, /agy-fast-neo direct CLI mode/);
 
     const cliBadFlag = spawnSync(
       process.execPath,
@@ -926,7 +926,7 @@ describe("installer --bin-shim", () => {
       encoding: "utf8",
     });
     assert.equal(mcpHelp.status, 0, mcpHelp.stderr);
-    assert.match(mcpHelp.stdout, /agy-fast direct CLI mode/);
+    assert.match(mcpHelp.stdout, /agy-fast-neo direct CLI mode/);
 
     const mcpBadFlag = spawnSync(
       process.execPath,
@@ -1125,7 +1125,7 @@ describe("installer --bin-shim", () => {
     await fs.writeFile(projManifestPath, `${JSON.stringify(projManifest, null, 2)}\n`, "utf8");
     const projUpdateApplied = runInstaller(["update", "--project", projDir], env);
     assert.equal(projUpdateApplied.status, 0, projUpdateApplied.stderr);
-    assert.match(projUpdateApplied.stdout, /Updated agy-fast v0\.0\.1 ->/);
+    assert.match(projUpdateApplied.stdout, /Updated agy-fast-neo v0\.0\.1 ->/);
     assert.doesNotMatch(projUpdateApplied.stdout, /Bin shims\s+: BROKEN/);
 
     // Explicit --bin-shim-dir on doctor --project STILL checks that directory and reports BROKEN
