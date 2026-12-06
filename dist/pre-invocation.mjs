@@ -1,4 +1,4 @@
-// agy-fast-neo PreInvocation Context Guard Hook (bundled zero-dependency ESM)
+// neon-fast PreInvocation Context Guard Hook (bundled zero-dependency ESM)
 
 
 // src/utils/context-guard.ts
@@ -28,14 +28,14 @@ function parsePositiveIntEnv(raw, fallback) {
 function resolveContextGuardConfig(env = process.env) {
   const toggle = readEnvNeoFirst(
     env,
-    "AGY_FAST_NEO_CONTEXT_GUARD",
+    "NEON_FAST_CONTEXT_GUARD",
     "AGY_FAST_CONTEXT_GUARD"
   );
   const enabled = !(toggle && ["0", "off", "false", "no", "disabled"].includes(toggle.toLowerCase()));
   const windowTokens = parsePositiveIntEnv(
     readEnvNeoFirst(
       env,
-      "AGY_FAST_NEO_CONTEXT_WINDOW",
+      "NEON_FAST_CONTEXT_WINDOW",
       "AGY_FAST_CONTEXT_WINDOW"
     ),
     DEFAULT_CONTEXT_WINDOW
@@ -43,7 +43,7 @@ function resolveContextGuardConfig(env = process.env) {
   const warnTokens = parsePositiveIntEnv(
     readEnvNeoFirst(
       env,
-      "AGY_FAST_NEO_HANDOFF_WARN_TOKENS",
+      "NEON_FAST_HANDOFF_WARN_TOKENS",
       "AGY_FAST_HANDOFF_WARN_TOKENS"
     ),
     DEFAULT_WARN_TOKENS
@@ -53,7 +53,7 @@ function resolveContextGuardConfig(env = process.env) {
     parsePositiveIntEnv(
       readEnvNeoFirst(
         env,
-        "AGY_FAST_NEO_HANDOFF_CRIT_TOKENS",
+        "NEON_FAST_HANDOFF_CRIT_TOKENS",
         "AGY_FAST_HANDOFF_CRIT_TOKENS"
       ),
       DEFAULT_CRIT_TOKENS
@@ -260,12 +260,12 @@ async function inspectTranscriptTail(transcriptPath, maxTailBytes = TAIL_READ_BY
 function getCacheBaseDir(env) {
   const custom = readEnvNeoFirst(
     env,
-    "AGY_FAST_NEO_CACHE_DIR",
+    "NEON_FAST_CACHE_DIR",
     "AGY_FAST_CACHE_DIR"
   );
   if (custom) return path.resolve(custom);
   const home = env.HOME || env.USERPROFILE || os.homedir();
-  return path.join(home, ".gemini", "cache", "agy-fast-neo");
+  return path.join(home, ".gemini", "cache", "neon-fast");
 }
 async function readState(statePath) {
   try {
@@ -388,10 +388,10 @@ async function evaluateContextGuard(payload, options = {}) {
   let message = "";
   if (tail.latestCtxTokens >= cfg.critTokens && state.lastTier < 2) {
     selectedTier = 2;
-    message = isOrchestrator ? `[agy-fast context] CRITICAL ${ctxK}K/${winK}K (${pct}%) \u2014 auto-compaction imminent. Plan mode is read-only: include writing .agents/handoff.md (<=80 lines: goal, verified decisions, active files/PNG/MP4 paths, verification state, next steps) as the final Executor step via exit_plan_mode, then stop for a fresh thread.` : `[agy-fast context] CRITICAL ${ctxK}K/${winK}K (${pct}%) \u2014 auto-compaction imminent. Wrap up only the current atomic step, write .agents/handoff.md (<=80 lines with active files, PNG/MP4 paths, and verification state), and stop for a fresh thread.`;
+    message = isOrchestrator ? `[neon-fast context] CRITICAL ${ctxK}K/${winK}K (${pct}%) \u2014 auto-compaction imminent. Plan mode is read-only: include writing .agents/handoff.md (<=80 lines: goal, verified decisions, active files/PNG/MP4 paths, verification state, next steps) as the final Executor step via exit_plan_mode, then stop for a fresh thread.` : `[neon-fast context] CRITICAL ${ctxK}K/${winK}K (${pct}%) \u2014 auto-compaction imminent. Wrap up only the current atomic step, write .agents/handoff.md (<=80 lines with active files, PNG/MP4 paths, and verification state), and stop for a fresh thread.`;
   } else if (tail.latestCtxTokens >= cfg.warnTokens && state.lastTier < 1) {
     selectedTier = 1;
-    message = isOrchestrator ? `[agy-fast context] ${ctxK}K/${winK}K (${pct}%). Finish the current milestone cleanly; since Plan mode is read-only, include writing .agents/handoff.md (<=80 lines) as the final Executor step via exit_plan_mode for a fresh thread instead of auto-compacting.` : `[agy-fast context] ${ctxK}K/${winK}K (${pct}%). Finish the current milestone cleanly and end with .agents/handoff.md (<=80 lines) for a fresh thread instead of auto-compacting.`;
+    message = isOrchestrator ? `[neon-fast context] ${ctxK}K/${winK}K (${pct}%). Finish the current milestone cleanly; since Plan mode is read-only, include writing .agents/handoff.md (<=80 lines) as the final Executor step via exit_plan_mode for a fresh thread instead of auto-compacting.` : `[neon-fast context] ${ctxK}K/${winK}K (${pct}%). Finish the current milestone cleanly and end with .agents/handoff.md (<=80 lines) for a fresh thread instead of auto-compacting.`;
   } else {
     return null;
   }

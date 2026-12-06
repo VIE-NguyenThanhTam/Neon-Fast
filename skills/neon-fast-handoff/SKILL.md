@@ -1,5 +1,5 @@
 ---
-name: agy-fast-neo-handoff
+name: neon-fast-handoff
 description: Write .agents/handoff.md at phase boundaries or suggest App Fork, CLI /fork, and /btw instead of mid-task /compact. Don't use for short single-phase tasks.
 ---
 
@@ -11,7 +11,7 @@ In Google Antigravity, Gemini 4 Neon runs with a **512K-token** context window (
 
 ## Choose the Right Split
 
-- **Phase boundary or `~250k–300k` tokens (hand off)**: Target `~250k–300k` (`~50–58%` of Antigravity's `512K` window, matching the proportional `~50%` sweet spot well before `~490–512K` auto-compaction). `agy-fast-neo`'s `PreInvocation` context guard fires one-shot `[agy-fast context]` alerts at `280K` (`~55%`) and `410K` (`~80%`) strictly on Planner turns in any Orchestrator pairing (silencing Executor turns including `Hydrogen`, `Neon Low`, and `Sonnet`) and on standalone `Neon`/`Carbon`/`Hydrogen` sessions, while staying silent in `-tiered` subagents. **Orchestrator read-only Plan Mode rule**: Planner cannot write `.agents/handoff.md` directly — Planner must include writing `.agents/handoff.md` as the final atomic Executor step via `exit_plan_mode`, then stop and recommend a fresh thread (`+ New Conversation`; CLI users can inspect usage with `/context`). A concise handoff primes Orchestrator's planner on Turn 1 of the next session (`~25K` clean context).
+- **Phase boundary or `~250k–300k` tokens (hand off)**: Target `~250k–300k` (`~50–58%` of Antigravity's `512K` window, matching the proportional `~50%` sweet spot well before `~490–512K` auto-compaction). `neon-fast`'s `PreInvocation` context guard fires one-shot `[neon-fast context]` alerts at `280K` (`~55%`) and `410K` (`~80%`) strictly on Planner turns in any Orchestrator pairing (silencing Executor turns including `Hydrogen`, `Neon Low`, and `Sonnet`) and on standalone `Neon`/`Carbon`/`Hydrogen` sessions, while staying silent in `-tiered` subagents. **Orchestrator read-only Plan Mode rule**: Planner cannot write `.agents/handoff.md` directly — Planner must include writing `.agents/handoff.md` as the final atomic Executor step via `exit_plan_mode`, then stop and recommend a fresh thread (`+ New Conversation`; CLI users can inspect usage with `/context`). A concise handoff primes Orchestrator's planner on Turn 1 of the next session (`~25K` clean context).
 - **Orchestrator model pairings & thinking levels**: On Google AI Pro/Ultra, `Settings > Models > Orchestrator Settings` defaults to `Gemini 4 Neon` (Planner) + `Gemini 4 Hydrogen` (Executor), and supports `Gemini 4 Neon`/`Gemini 4 Carbon`/`Claude Opus 5.5` planners paired with `Gemini 4 Hydrogen`/`Gemini 4 Neon`/`Claude Sonnet 5.5` executors. Both Neon and Hydrogen offer 4 thinking levels: `Low`, `Medium` (default), `High`, and `Extra` (CLI `xhigh`). Pairing `Neon` + `Neon` at different thinking levels hands off between planner and executor as usual; identical thinking levels run directly without hand-off. On Gemini Enterprise / ADC, Orchestrator (`gemini-pro-orchestrator`) is locked to `Gemini 4 Carbon (High)` + `Gemini 4 Hydrogen (High)`.
 - **Parallel second track (suggest App `Fork` or CLI `/fork`)**: In Antigravity App, use **`Fork`** (or Software Engineering layout's worktree fork) to clone the conversation thread cleanly without polluting the main track; on CLI, `/fork` (alias `/branch`, or `/fork <project_id>` to continue in another project) clones the conversation without branching your local Git checkout.
 - **Read-only side lookup (suggest App `Side Question` or `/btw <question>`)**: Answers workspace-aware side questions without adding to main history (Antigravity App `v2.32+` supports multi-turn `Side Question` tabs and `v2.33+` `Insert into main conversation`). Caveats: read-only is a model-level instruction (not a sandbox lock); on CLI, `/btw` has no follow-ups, auto-denies tools requiring approval, and is unavailable in headless `-p` or Remote Agents.
@@ -42,5 +42,5 @@ In Google Antigravity, Gemini 4 Neon runs with a **512K-token** context window (
 
 ## Hygiene
 
-- `agy-fast-neo`'s `SessionStart` hook auto-detects fresh (<=14 days) `.agents/handoff.md` on Turn 1 of the next session (`[agy-fast handoff] ...`); files older than 14 days are automatically ignored.
+- `neon-fast`'s `SessionStart` hook auto-detects fresh (<=14 days) `.agents/handoff.md` on Turn 1 of the next session (`[neon-fast handoff] ...`); files older than 14 days are automatically ignored.
 - Keep `.agents/handoff.md` untracked in shared repos (or remove/archive it once consumed).

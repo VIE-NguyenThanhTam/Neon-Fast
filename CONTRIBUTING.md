@@ -1,6 +1,6 @@
-# Contributing to `agy-fast-neo`
+# Contributing to `neon-fast`
 
-Thanks for contributing! `agy-fast-neo` uses a protected **`main` + `dev`** branching model so `main` stays releasable and safe for one-command installers (`install.sh` / `install.ps1`) and direct `git clone` users.
+Thanks for contributing! `neon-fast` uses a protected **`main` + `dev`** branching model so `main` stays releasable and safe for one-command installers (`install.sh` / `install.ps1`) and direct `git clone` users.
 
 ## Branching Model
 
@@ -42,5 +42,5 @@ Thanks for contributing! `agy-fast-neo` uses a protected **`main` + `dev`** bran
    ```
    *(Use `-a` if GPG/SSH signing is not yet configured; `-s` is strongly recommended.)*
    Pushing `vX.Y.Z` automatically triggers `.github/workflows/release.yml`, which verifies the tag is on `main`, checks version parity across `package.json`, `package-lock.json`, `plugin.json`, and `src/mcp-server-core.ts`, runs tests & `dist/` freshness checks, generates `SHA256SUMS.txt` + SLSA build provenance attestations (`actions/attest-build-provenance`), extracts notes from `CHANGELOG.md`, and publishes the GitHub Release (tags matching `v*` are protected against deletion/mutation once pushed).
-4. **Zero-token npm Trusted Publishing (optional OIDC automation):** To have `release.yml` automatically publish stable tags to npmjs with `--provenance` (no long-lived npm tokens stored in GitHub Secrets), configure `VIE-NguyenThanhTam/Neon-Fast` → `.github/workflows/release.yml` under **Trusted Publisher** on `npmjs.com` for package `agy-fast-neo`, then set the repository variable `NPM_TRUSTED_PUBLISHING=true`.
+4. **Zero-token npm Trusted Publishing (optional OIDC automation):** To have `release.yml` automatically publish stable tags to npmjs with `--provenance` (no long-lived npm tokens stored in GitHub Secrets), configure `VIE-NguyenThanhTam/Neon-Fast` → `.github/workflows/release.yml` under **Trusted Publisher** on `npmjs.com` for package `neon-fast`, then set the repository variable `NPM_TRUSTED_PUBLISHING=true`.
 5. Fast-forward/sync `dev` with `main` (`git checkout dev && git merge main && git push origin dev`) so the next release cycle stays conflict-free.

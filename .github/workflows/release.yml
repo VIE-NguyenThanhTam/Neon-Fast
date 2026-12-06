@@ -108,12 +108,12 @@ jobs:
               "plugin.json",
               "rules/AGENTS.md",
               "scripts/install.mjs",
-              "skills/agy-fast-neo-handoff/SKILL.md",
-              "skills/agy-fast-neo-swarm-cli/SKILL.md",
-              "skills/agy-fast-neo-visual-verify/SKILL.md",
+              "skills/neon-fast-handoff/SKILL.md",
+              "skills/neon-fast-swarm-cli/SKILL.md",
+              "skills/neon-fast-visual-verify/SKILL.md",
             ];
             const lines = [
-              "# agy-fast-neo release checksums",
+              "# neon-fast release checksums",
               `# tag: ${process.env.TAG_NAME}`,
               `# commit: ${process.env.COMMIT_SHA}`,
             ];

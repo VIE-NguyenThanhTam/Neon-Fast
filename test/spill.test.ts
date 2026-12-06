@@ -402,15 +402,15 @@ describe("spill-on-overflow (Issue #80)", () => {
     );
     assert.equal(
       resolveSpillDir({ AGY_FAST_CACHE_DIR: "   ", GEMINI_HOME: "/gem-home", HOME: "/home/u" }, "linux"),
-      path.join(path.resolve("/gem-home"), "cache", "agy-fast-neo", "spills"),
+      path.join(path.resolve("/gem-home"), "cache", "neon-fast", "spills"),
     );
     assert.equal(
       resolveSpillDir({ HOME: "/home/alice" }, "linux"),
-      path.join(path.resolve("/home/alice"), ".gemini", "cache", "agy-fast-neo", "spills"),
+      path.join(path.resolve("/home/alice"), ".gemini", "cache", "neon-fast", "spills"),
     );
     assert.equal(
       resolveSpillDir({ USERPROFILE: "C:\\Users\\Alice" }, "win32"),
-      path.join(path.resolve("C:\\Users\\Alice"), ".gemini", "cache", "agy-fast-neo", "spills"),
+      path.join(path.resolve("C:\\Users\\Alice"), ".gemini", "cache", "neon-fast", "spills"),
     );
 
     // 2. Kill switch AGY_FAST_SPILL
@@ -521,7 +521,7 @@ describe("spill-on-overflow (Issue #80)", () => {
       assert.ok(gemWritten);
       assert.equal(
         path.dirname(gemWritten.filePath),
-        path.join(customGemHome, "cache", "agy-fast-neo", "spills"),
+        path.join(customGemHome, "cache", "neon-fast", "spills"),
       );
 
       // Symlink planted at GEMINI_HOME itself -> refuses & fails open without touching victimDir

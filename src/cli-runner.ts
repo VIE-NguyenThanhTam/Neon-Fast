@@ -53,7 +53,7 @@ export function resolveCliToolAlias(name: string | undefined): CliCanonicalTool 
 
 export function formatCliUsage(): string {
   return [
-    "agy-fast-neo direct CLI mode (for Swarm workers, scripts, and non-MCP environments)",
+    "neon-fast direct CLI mode (for Swarm workers, scripts, and non-MCP environments)",
     "",
     "Usage:",
     "  node <plugin>/dist/mcp-server.mjs --cli <command> [options] [args...]",

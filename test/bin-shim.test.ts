@@ -223,7 +223,7 @@ describe("installer --bin-shim", () => {
     await fs.rm(tmpRoot, { recursive: true, force: true });
   });
 
-  it("installs shims into ~/.local/bin when on PATH and executes agy-fast-neo & agy-fast-neo-mcp cleanly", async () => {
+  it("installs shims into ~/.local/bin when on PATH and executes neon-fast & neon-fast-mcp cleanly", async () => {
     const home = path.join(tmpRoot, "case-default-home");
     const localBin = path.join(home, ".local", "bin");
     const pluginDir = path.join(tmpRoot, "case-default-plugin");
@@ -236,19 +236,19 @@ describe("installer --bin-shim", () => {
       { env, encoding: "utf8" },
     );
 
-    assert.match(out, /Installed bin shim\(s\) in .*\.local[\\/]+bin: agy-fast-neo(?:\.cmd)?, agy-fast-neo-mcp(?:\.cmd)?/);
-    assert.match(out, /Bin shims\s+: OK \(agy-fast-neo(?:\.cmd)?, agy-fast-neo-mcp(?:\.cmd)? in /);
+    assert.match(out, /Installed bin shim\(s\) in .*\.local[\\/]+bin: neon-fast(?:\.cmd)?, neon-fast-mcp(?:\.cmd)?/);
+    assert.match(out, /Bin shims\s+: OK \(neon-fast(?:\.cmd)?, neon-fast-mcp(?:\.cmd)? in /);
 
-    const cliShim = path.join(localBin, shimFileName("agy-fast-neo"));
-    const mcpShim = path.join(localBin, shimFileName("agy-fast-neo-mcp"));
+    const cliShim = path.join(localBin, shimFileName("neon-fast"));
+    const mcpShim = path.join(localBin, shimFileName("neon-fast-mcp"));
 
     if (IS_WIN) {
       const cliBody = await fs.readFile(cliShim, "utf8");
       const mcpBody = await fs.readFile(mcpShim, "utf8");
-      assert.match(cliBody, /@rem agy-fast-neo-bin-shim/);
+      assert.match(cliBody, /@rem neon-fast-bin-shim/);
       assert.match(cliBody, /@setlocal DisableDelayedExpansion/);
       assert.doesNotMatch(cliBody, /@?endlocal/i);
-      assert.match(mcpBody, /@rem agy-fast-neo-bin-shim/);
+      assert.match(mcpBody, /@rem neon-fast-bin-shim/);
       assert.match(mcpBody, /@setlocal DisableDelayedExpansion/);
       assert.doesNotMatch(mcpBody, /@?endlocal/i);
       assert.equal(
@@ -262,8 +262,8 @@ describe("installer --bin-shim", () => {
     } else {
       const cliStat = await fs.lstat(cliShim);
       const mcpStat = await fs.lstat(mcpShim);
-      assert.ok(cliStat.isSymbolicLink(), "agy-fast-neo shim should be a symlink on POSIX");
-      assert.ok(mcpStat.isSymbolicLink(), "agy-fast-neo-mcp shim should be a symlink on POSIX");
+      assert.ok(cliStat.isSymbolicLink(), "neon-fast shim should be a symlink on POSIX");
+      assert.ok(mcpStat.isSymbolicLink(), "neon-fast-mcp shim should be a symlink on POSIX");
       assert.equal(
         await fs.realpath(cliShim),
         await fs.realpath(path.join(pluginDir, "scripts", "install.mjs")),
@@ -276,18 +276,18 @@ describe("installer --bin-shim", () => {
       assert.notEqual((await fs.stat(mcpShim)).mode & 0o111, 0);
     }
 
-    const helpRes = runShimCommand("agy-fast-neo", ["--help"], env);
+    const helpRes = runShimCommand("neon-fast", ["--help"], env);
     assert.equal(helpRes.status, 0, helpRes.stderr);
-    assert.match(helpRes.stdout, /agy-fast-neo installer/);
+    assert.match(helpRes.stdout, /neon-fast installer/);
     assert.match(helpRes.stdout, /--bin-shim/);
 
-    const mcpHelpRes = runShimCommand("agy-fast-neo-mcp", ["--cli", "--help"], env);
+    const mcpHelpRes = runShimCommand("neon-fast-mcp", ["--cli", "--help"], env);
     assert.equal(mcpHelpRes.status, 0, mcpHelpRes.stderr);
-    assert.match(mcpHelpRes.stdout, /agy-fast-neo direct CLI mode/);
+    assert.match(mcpHelpRes.stdout, /neon-fast direct CLI mode/);
 
-    const forwardedMcpHelp = runShimCommand("agy-fast-neo", ["mcp", "--cli", "--help"], env);
+    const forwardedMcpHelp = runShimCommand("neon-fast", ["mcp", "--cli", "--help"], env);
     assert.equal(forwardedMcpHelp.status, 0, forwardedMcpHelp.stderr);
-    assert.match(forwardedMcpHelp.stdout, /agy-fast-neo direct CLI mode/);
+    assert.match(forwardedMcpHelp.stdout, /neon-fast direct CLI mode/);
   });
 
   it("includes ~/bin as a default user PATH bin directory alongside ~/.local/bin", async () => {
@@ -302,19 +302,19 @@ describe("installer --bin-shim", () => {
       [INSTALL_SCRIPT, "install", "--target", pluginDir, "--bin-shim", "--no-enable"],
       { env, encoding: "utf8" },
     );
-    assert.match(installOut, /Installed bin shim\(s\) in .*[\\/]bin: agy-fast-neo(?:\.cmd)?, agy-fast-neo-mcp(?:\.cmd)?/);
+    assert.match(installOut, /Installed bin shim\(s\) in .*[\\/]bin: neon-fast(?:\.cmd)?, neon-fast-mcp(?:\.cmd)?/);
     assert.match(installOut, /Bin shims\s+: OK /);
 
-    const cliShim = path.join(homeBin, shimFileName("agy-fast-neo"));
+    const cliShim = path.join(homeBin, shimFileName("neon-fast"));
     assert.ok(await fs.lstat(cliShim));
 
-    const helpRes = runShimCommand("agy-fast-neo", ["--help"], env);
+    const helpRes = runShimCommand("neon-fast", ["--help"], env);
     assert.equal(helpRes.status, 0, helpRes.stderr);
-    assert.match(helpRes.stdout, /agy-fast-neo installer/);
+    assert.match(helpRes.stdout, /neon-fast installer/);
 
     const docRes = runInstaller(["doctor", "--target", pluginDir], env);
     assert.equal(docRes.status, 0, docRes.stderr);
-    assert.match(docRes.stdout, /Bin shims\s+: OK \(agy-fast-neo(?:\.cmd)?, agy-fast-neo-mcp(?:\.cmd)? in /);
+    assert.match(docRes.stdout, /Bin shims\s+: OK \(neon-fast(?:\.cmd)?, neon-fast-mcp(?:\.cmd)? in /);
 
     const rmOut = execFileSync(
       process.execPath,
@@ -379,8 +379,8 @@ describe("installer --bin-shim", () => {
       ],
       { env, encoding: "utf8" },
     );
-    const cliShim = path.join(customBin, shimFileName("agy-fast-neo"));
-    const mcpShim = path.join(customBin, shimFileName("agy-fast-neo-mcp"));
+    const cliShim = path.join(customBin, shimFileName("neon-fast"));
+    const mcpShim = path.join(customBin, shimFileName("neon-fast-mcp"));
     if (!IS_WIN) {
       assert.equal(
         await fs.realpath(cliShim),
@@ -396,11 +396,11 @@ describe("installer --bin-shim", () => {
 
     const res = runShimCommand(cliShim, ["--help"], env);
     assert.equal(res.status, 0, res.stderr);
-    assert.match(res.stdout, /agy-fast-neo installer/);
+    assert.match(res.stdout, /neon-fast installer/);
 
     const mcpRes = runShimCommand(mcpShim, ["--cli", "--help"], env);
     assert.equal(mcpRes.status, 0, mcpRes.stderr);
-    assert.match(mcpRes.stdout, /agy-fast-neo direct CLI mode/);
+    assert.match(mcpRes.stdout, /neon-fast direct CLI mode/);
   });
 
   it("prints a non-fatal actionable hint without modifying shell rc files when no user PATH bin dir exists", async () => {
@@ -463,7 +463,7 @@ describe("installer --bin-shim", () => {
       { env, encoding: "utf8" },
     );
     assert.match(projSkipOut, /skipped --bin-shim for --project/i);
-    await assert.rejects(fs.lstat(path.join(localBin, shimFileName("agy-fast-neo"))));
+    await assert.rejects(fs.lstat(path.join(localBin, shimFileName("neon-fast"))));
 
     // 2. --project with explicit --bin-shim-dir installs shims into custom dir
     const projExplicitOut = execFileSync(
@@ -482,7 +482,7 @@ describe("installer --bin-shim", () => {
     assert.match(linkOut, /Linked /);
     assert.match(linkOut, /Installed bin shim\(s\) in /);
 
-    const helpRes = runShimCommand("agy-fast-neo", ["--help"], env);
+    const helpRes = runShimCommand("neon-fast", ["--help"], env);
     assert.equal(helpRes.status, 0, helpRes.stderr);
 
     const rmOut = execFileSync(
@@ -491,8 +491,8 @@ describe("installer --bin-shim", () => {
       { env, encoding: "utf8" },
     );
     assert.match(rmOut, /Removed bin shim\(s\) from /);
-    await assert.rejects(fs.lstat(path.join(localBin, shimFileName("agy-fast-neo"))));
-    await assert.rejects(fs.lstat(path.join(localBin, shimFileName("agy-fast-neo-mcp"))));
+    await assert.rejects(fs.lstat(path.join(localBin, shimFileName("neon-fast"))));
+    await assert.rejects(fs.lstat(path.join(localBin, shimFileName("neon-fast-mcp"))));
   });
 
   it("protects pre-existing unrelated files, symlinks, and global npm/pnpm node_modules symlinks from overwriting", async () => {
@@ -506,7 +506,7 @@ describe("installer --bin-shim", () => {
       helpers.isInsideNodeModules("C:\\Users\\dev\\AppData\\Roaming\\npm\\node_modules\\agy-fast"),
       true,
     );
-    assert.equal(helpers.isInsideNodeModules("/home/u/.gemini/config/plugins/agy-fast-neo"), false);
+    assert.equal(helpers.isInsideNodeModules("/home/u/.gemini/config/plugins/neon-fast"), false);
     assert.equal(helpers.isInsideNodeModules("/home/u/my_node_modules/agy-fast"), false);
     assert.equal(helpers.isInsideNodeModules("/home/u/node_modules/../agy-fast"), false);
 
@@ -518,14 +518,14 @@ describe("installer --bin-shim", () => {
     await fs.mkdir(binDir, { recursive: true });
     await fs.mkdir(path.join(unrelatedDir, "scripts"), { recursive: true });
 
-    const foreignCli = path.join(binDir, shimFileName("agy-fast-neo"));
+    const foreignCli = path.join(binDir, shimFileName("neon-fast"));
     const originalContent = IS_WIN ? "@echo FOREIGN_CLI\r\n" : "#!/bin/sh\necho FOREIGN_CLI\n";
     await fs.writeFile(foreignCli, originalContent, "utf8");
     if (!IS_WIN) {
       await fs.chmod(foreignCli, 0o755);
     }
 
-    const foreignMcp = path.join(binDir, shimFileName("agy-fast-neo-mcp"));
+    const foreignMcp = path.join(binDir, shimFileName("neon-fast-mcp"));
     const unrelatedScript = path.join(unrelatedDir, "scripts", "install.mjs");
     await fs.writeFile(unrelatedScript, "// unrelated tool\n", "utf8");
     if (!IS_WIN) {
@@ -540,42 +540,42 @@ describe("installer --bin-shim", () => {
       env,
     );
     assert.equal(res.status, 0, res.stderr);
-    assert.match(res.stderr, /Warning: skipped bin shim .*agy-fast-neo/);
-    assert.match(res.stderr, /Warning: skipped bin shim .*agy-fast-neo-mcp/);
+    assert.match(res.stderr, /Warning: skipped bin shim .*neon-fast/);
+    assert.match(res.stderr, /Warning: skipped bin shim .*neon-fast-mcp/);
     assert.equal(await fs.readFile(foreignCli, "utf8"), originalContent);
     if (!IS_WIN) {
       assert.equal(await fs.readlink(foreignMcp), unrelatedScript);
     }
 
-    // Partial collision: remove foreign agy-fast-neo-mcp and verify it gets installed while foreign agy-fast-neo stays untouched
+    // Partial collision: remove foreign neon-fast-mcp and verify it gets installed while foreign neon-fast stays untouched
     await fs.unlink(foreignMcp);
     const partialRes = runInstaller(
       ["install", "--target", pluginDir, "--bin-shim-dir", binDir, "--no-enable"],
       env,
     );
     assert.equal(partialRes.status, 0, partialRes.stderr);
-    assert.match(partialRes.stderr, /Warning: skipped bin shim .*agy-fast-neo/);
-    assert.match(partialRes.stdout, /Installed bin shim\(s\) in .*agy-fast-neo-mcp/);
+    assert.match(partialRes.stderr, /Warning: skipped bin shim .*neon-fast/);
+    assert.match(partialRes.stdout, /Installed bin shim\(s\) in .*neon-fast-mcp/);
     assert.equal(await fs.readFile(foreignCli, "utf8"), originalContent);
     assert.ok(await fs.lstat(foreignMcp));
 
-    // P1 #1 POSIX regression: existing global npm/pnpm node_modules/agy-fast-neo symlink must be
+    // P1 #1 POSIX regression: existing global npm/pnpm node_modules/neon-fast symlink must be
     // classified as foreign and NEVER overwritten by install or deleted by uninstall.
     if (!IS_WIN) {
       const npmPrefix = path.join(tmpRoot, "case-npm-global-prefix");
       const npmBin = path.join(npmPrefix, "bin");
-      const npmPkgRoot = path.join(npmPrefix, "lib", "node_modules", "agy-fast-neo");
+      const npmPkgRoot = path.join(npmPrefix, "lib", "node_modules", "neon-fast");
       await fs.mkdir(npmBin, { recursive: true });
       await fs.mkdir(path.join(npmPkgRoot, "scripts"), { recursive: true });
       await fs.mkdir(path.join(npmPkgRoot, "dist"), { recursive: true });
       await fs.writeFile(
         path.join(npmPkgRoot, "plugin.json"),
-        JSON.stringify({ name: "agy-fast-neo", version: repoVersion }),
+        JSON.stringify({ name: "neon-fast", version: repoVersion }),
         "utf8",
       );
       await fs.writeFile(
         path.join(npmPkgRoot, "package.json"),
-        JSON.stringify({ name: "agy-fast-neo", version: repoVersion }),
+        JSON.stringify({ name: "neon-fast", version: repoVersion }),
         "utf8",
       );
       const npmCliTarget = path.join(npmPkgRoot, "scripts", "install.mjs");
@@ -585,13 +585,13 @@ describe("installer --bin-shim", () => {
       await fs.chmod(npmCliTarget, 0o755);
       await fs.chmod(npmMcpTarget, 0o755);
 
-      const npmCliLink = path.join(npmBin, "agy-fast-neo");
-      const npmMcpLink = path.join(npmBin, "agy-fast-neo-mcp");
-      await fs.symlink("../lib/node_modules/agy-fast-neo/scripts/install.mjs", npmCliLink);
-      await fs.symlink("../lib/node_modules/agy-fast-neo/dist/mcp-server.mjs", npmMcpLink);
+      const npmCliLink = path.join(npmBin, "neon-fast");
+      const npmMcpLink = path.join(npmBin, "neon-fast-mcp");
+      await fs.symlink("../lib/node_modules/neon-fast/scripts/install.mjs", npmCliLink);
+      await fs.symlink("../lib/node_modules/neon-fast/dist/mcp-server.mjs", npmMcpLink);
 
       const inspectedCli = await helpers.inspectBinShim(npmBin, {
-        name: "agy-fast-neo",
+        name: "neon-fast",
         relTarget: path.join("scripts", "install.mjs"),
       });
       assert.equal(inspectedCli.status, "foreign");
@@ -602,24 +602,24 @@ describe("installer --bin-shim", () => {
         makeIsolatedEnv(home, [npmBin]),
       );
       assert.equal(npmInstallRes.status, 0, npmInstallRes.stderr);
-      assert.match(npmInstallRes.stderr, /Warning: skipped bin shim .*agy-fast-neo/);
-      assert.match(npmInstallRes.stderr, /Warning: skipped bin shim .*agy-fast-neo-mcp/);
+      assert.match(npmInstallRes.stderr, /Warning: skipped bin shim .*neon-fast/);
+      assert.match(npmInstallRes.stderr, /Warning: skipped bin shim .*neon-fast-mcp/);
       assert.equal(
         await fs.readlink(npmCliLink),
-        "../lib/node_modules/agy-fast-neo/scripts/install.mjs",
+        "../lib/node_modules/neon-fast/scripts/install.mjs",
       );
       assert.equal(
         await fs.readlink(npmMcpLink),
-        "../lib/node_modules/agy-fast-neo/dist/mcp-server.mjs",
+        "../lib/node_modules/neon-fast/dist/mcp-server.mjs",
       );
 
-      // doctor passes and notes non-agy-fast-neo present
+      // doctor passes and notes non-neon-fast present
       const npmDocRes = runInstaller(
         ["doctor", "--target", pluginDir, "--bin-shim-dir", npmBin],
         makeIsolatedEnv(home, [npmBin]),
       );
       assert.equal(npmDocRes.status, 0, npmDocRes.stderr);
-      assert.match(npmDocRes.stdout, /Bin shims\s+: none in .*non-agy-fast-neo present: agy-fast-neo, agy-fast-neo-mcp/);
+      assert.match(npmDocRes.stdout, /Bin shims\s+: none in .*non-neon-fast present: neon-fast, neon-fast-mcp/);
 
       // uninstall against npmPkgRoot must NOT delete node_modules-managed symlinks
       const npmUninstRes = runInstaller(
@@ -629,7 +629,7 @@ describe("installer --bin-shim", () => {
       assert.equal(npmUninstRes.status, 0, npmUninstRes.stderr);
       assert.equal(
         await fs.readlink(npmCliLink),
-        "../lib/node_modules/agy-fast-neo/scripts/install.mjs",
+        "../lib/node_modules/neon-fast/scripts/install.mjs",
       );
     }
   });
@@ -755,8 +755,8 @@ describe("installer --bin-shim", () => {
       [INSTALL_SCRIPT, "install", "--target", pluginDir, "--no-enable"],
       { env, encoding: "utf8" },
     );
-    const cliShim = path.join(localBin, shimFileName("agy-fast-neo"));
-    const mcpShim = path.join(localBin, shimFileName("agy-fast-neo-mcp"));
+    const cliShim = path.join(localBin, shimFileName("neon-fast"));
+    const mcpShim = path.join(localBin, shimFileName("neon-fast-mcp"));
     await assert.rejects(fs.lstat(cliShim));
 
     // update --check --bin-shim must NOT create shims
@@ -834,7 +834,7 @@ describe("installer --bin-shim", () => {
     const asciiBangPath = "C:\\Users\\dev!1\\100% dir\\agy-fast\\scripts\\install.mjs";
     const asciiCmd = helpers.renderWindowsCmdShim(asciiBangPath);
     const asciiLines = asciiCmd.split("\r\n").filter(Boolean);
-    assert.equal(asciiLines[0], "@rem agy-fast-neo-bin-shim");
+    assert.equal(asciiLines[0], "@rem neon-fast-bin-shim");
     assert.equal(asciiLines[1], "@setlocal DisableDelayedExpansion");
     assert.equal(
       asciiLines[2],
@@ -852,8 +852,8 @@ describe("installer --bin-shim", () => {
     const cjkCmd = helpers.renderWindowsCmdShim(cjkPath);
     assert.match(cjkCmd, /^[\x20-\x7e\r\n]+$/, "Non-ASCII Windows .cmd shim must be strictly ASCII-only");
     const cjkLines = cjkCmd.split("\r\n").filter(Boolean);
-    assert.equal(cjkLines[0], "@rem agy-fast-neo-bin-shim");
-    assert.match(cjkLines[1]!, /^@rem agy-fast-neo-target: "/);
+    assert.equal(cjkLines[0], "@rem neon-fast-bin-shim");
+    assert.match(cjkLines[1]!, /^@rem neon-fast-target: "/);
     assert.ok(!cjkLines[1]!.includes("%") && !cjkLines[1]!.includes("!"));
     assert.equal(cjkLines[2], "@setlocal DisableDelayedExpansion");
     assert.match(cjkLines[3]!, /^@node -e "[^"%!]+" -- %\*$/);
@@ -903,7 +903,7 @@ describe("installer --bin-shim", () => {
       encoding: "utf8",
     });
     assert.equal(cliHelp.status, 0, cliHelp.stderr);
-    assert.match(cliHelp.stdout, /agy-fast-neo installer/);
+    assert.match(cliHelp.stdout, /neon-fast installer/);
 
     const cliMcpForward = spawnSync(
       process.execPath,
@@ -911,7 +911,7 @@ describe("installer --bin-shim", () => {
       { env: unicodeEnv, encoding: "utf8" },
     );
     assert.equal(cliMcpForward.status, 0, cliMcpForward.stderr);
-    assert.match(cliMcpForward.stdout, /agy-fast-neo direct CLI mode/);
+    assert.match(cliMcpForward.stdout, /neon-fast direct CLI mode/);
 
     const cliBadFlag = spawnSync(
       process.execPath,
@@ -926,7 +926,7 @@ describe("installer --bin-shim", () => {
       encoding: "utf8",
     });
     assert.equal(mcpHelp.status, 0, mcpHelp.stderr);
-    assert.match(mcpHelp.stdout, /agy-fast-neo direct CLI mode/);
+    assert.match(mcpHelp.stdout, /neon-fast direct CLI mode/);
 
     const mcpBadFlag = spawnSync(
       process.execPath,
@@ -971,13 +971,13 @@ describe("installer --bin-shim", () => {
         { env: unicodeEnv, encoding: "utf8" },
       );
       const bangRes = runShimCommand(
-        path.join(bangBin, "agy-fast-neo.cmd"),
+        path.join(bangBin, "neon-fast.cmd"),
         ["--help"],
         unicodeEnv,
         ["/v:on"],
       );
       assert.equal(bangRes.status, 0, bangRes.stderr);
-      assert.match(bangRes.stdout, /agy-fast-neo installer/);
+      assert.match(bangRes.stdout, /neon-fast installer/);
 
       const cjkBin = path.join(tmpRoot, "win-cjk-bin");
       execFileSync(
@@ -994,13 +994,13 @@ describe("installer --bin-shim", () => {
         { env: unicodeEnv, encoding: "utf8" },
       );
       const cjkRes = runShimCommand(
-        path.join(cjkBin, "agy-fast-neo.cmd"),
+        path.join(cjkBin, "neon-fast.cmd"),
         ["--help"],
         unicodeEnv,
         ["/v:on"],
       );
       assert.equal(cjkRes.status, 0, cjkRes.stderr);
-      assert.match(cjkRes.stdout, /agy-fast-neo installer/);
+      assert.match(cjkRes.stdout, /neon-fast installer/);
     }
   });
 
@@ -1050,16 +1050,16 @@ describe("installer --bin-shim", () => {
     );
     const okDoc = runInstaller(["status", "--target", pluginDir], env);
     assert.equal(okDoc.status, 0, okDoc.stderr);
-    assert.match(okDoc.stdout, /Bin shims\s+: OK \(agy-fast-neo(?:\.cmd)?, agy-fast-neo-mcp(?:\.cmd)? in /);
+    assert.match(okDoc.stdout, /Bin shims\s+: OK \(neon-fast(?:\.cmd)?, neon-fast-mcp(?:\.cmd)? in /);
 
     // POSIX fallback wrapper with marker (and single-quote escaping) is recognized and executable
     if (!IS_WIN) {
-      const wrapperCli = path.join(wrapperBin, "agy-fast-neo");
+      const wrapperCli = path.join(wrapperBin, "neon-fast");
       const targetCli = path.join(pluginDir, "scripts", "install.mjs");
       const escapedTargetCli = targetCli.replace(/'/g, "'\\''");
       await fs.writeFile(
         wrapperCli,
-        `#!/usr/bin/env sh\n# agy-fast-neo-bin-shim\n# agy-fast-neo-target: ${JSON.stringify(targetCli)}\nexec node '${escapedTargetCli}' "$@"\n`,
+        `#!/usr/bin/env sh\n# neon-fast-bin-shim\n# neon-fast-target: ${JSON.stringify(targetCli)}\nexec node '${escapedTargetCli}' "$@"\n`,
         "utf8",
       );
       await fs.chmod(wrapperCli, 0o755);
@@ -1068,7 +1068,7 @@ describe("installer --bin-shim", () => {
         env,
       );
       assert.equal(wrapDoc.status, 0, wrapDoc.stderr);
-      assert.match(wrapDoc.stdout, /Bin shims\s+: OK \(agy-fast-neo in /);
+      assert.match(wrapDoc.stdout, /Bin shims\s+: OK \(neon-fast in /);
 
       // Verify renderPosixShimWrapper + parseShimWrapper handle paths containing single quotes
       const quotePath = path.join(tmpRoot, "o'brien-plugin", "scripts", "install.mjs");
@@ -1079,8 +1079,8 @@ describe("installer --bin-shim", () => {
       });
     }
 
-    // Broken / dangling global agy-fast-neo shim reports BROKEN and fails global doctor
-    const brokenShim = path.join(localBin, shimFileName("agy-fast-neo"));
+    // Broken / dangling global neon-fast shim reports BROKEN and fails global doctor
+    const brokenShim = path.join(localBin, shimFileName("neon-fast"));
     await fs.unlink(brokenShim);
     const deletedPlugin = path.join(tmpRoot, "deleted-old-plugin");
     if (IS_WIN) {
@@ -1095,7 +1095,7 @@ describe("installer --bin-shim", () => {
 
     const brokenDoc = runInstaller(["doctor", "--target", pluginDir], env);
     assert.notEqual(brokenDoc.status, 0);
-    assert.match(brokenDoc.stdout, /Bin shims\s+: BROKEN \(agy-fast-neo(?:\.cmd)? in /);
+    assert.match(brokenDoc.stdout, /Bin shims\s+: BROKEN \(neon-fast(?:\.cmd)? in /);
 
     // P2 regression: doctor --project, status --project, and update --project (both up-to-date
     // and full updated post-update health check) must NOT fail on unrelated broken global shims
@@ -1116,7 +1116,7 @@ describe("installer --bin-shim", () => {
     assert.equal(projUpdateUpToDate.status, 0, projUpdateUpToDate.stderr);
 
     // Trigger an actual update (parsed.status === "updated") so runUpdate executes runDoctor
-    const projManifestPath = path.join(projDir, ".agents", "plugins", "agy-fast-neo", "plugin.json");
+    const projManifestPath = path.join(projDir, ".agents", "plugins", "neon-fast", "plugin.json");
     const projManifest = JSON.parse(await fs.readFile(projManifestPath, "utf8")) as Record<
       string,
       unknown
@@ -1125,11 +1125,11 @@ describe("installer --bin-shim", () => {
     await fs.writeFile(projManifestPath, `${JSON.stringify(projManifest, null, 2)}\n`, "utf8");
     const projUpdateApplied = runInstaller(["update", "--project", projDir], env);
     assert.equal(projUpdateApplied.status, 0, projUpdateApplied.stderr);
-    assert.match(projUpdateApplied.stdout, /Updated agy-fast-neo v0\.0\.1 ->/);
+    assert.match(projUpdateApplied.stdout, /Updated neon-fast v0\.0\.1 ->/);
     assert.doesNotMatch(projUpdateApplied.stdout, /Bin shims\s+: BROKEN/);
 
     // Explicit --bin-shim-dir on doctor --project STILL checks that directory and reports BROKEN
-    const brokenProjShim = path.join(projBrokenBin, shimFileName("agy-fast-neo"));
+    const brokenProjShim = path.join(projBrokenBin, shimFileName("neon-fast"));
     if (IS_WIN) {
       await fs.writeFile(
         brokenProjShim,
@@ -1167,7 +1167,7 @@ describe("installer --bin-shim", () => {
       [INSTALL_SCRIPT, "install", "--target", pluginB, "--no-enable"],
       { env, encoding: "utf8" },
     );
-    const mcpShim = path.join(binDir, shimFileName("agy-fast-neo-mcp"));
+    const mcpShim = path.join(binDir, shimFileName("neon-fast-mcp"));
     await fs.unlink(mcpShim);
     const pluginBMcpTarget = path.join(pluginB, "dist", "mcp-server.mjs");
     if (IS_WIN) {
@@ -1185,11 +1185,11 @@ describe("installer --bin-shim", () => {
       [INSTALL_SCRIPT, "uninstall", "--target", pluginA, "--bin-shim-dir", binDir, "--no-enable"],
       { env, encoding: "utf8" },
     );
-    assert.match(rmA, /Removed agy-fast-neo from /);
-    assert.match(rmA, /Removed bin shim\(s\) from .*agy-fast-neo(?:\.cmd)?$/m);
+    assert.match(rmA, /Removed neon-fast from /);
+    assert.match(rmA, /Removed bin shim\(s\) from .*neon-fast(?:\.cmd)?$/m);
 
-    // pluginA's agy-fast-neo shim was removed, while pluginB's agy-fast-neo-mcp shim & unrelated file survived
-    await assert.rejects(fs.lstat(path.join(binDir, shimFileName("agy-fast-neo"))));
+    // pluginA's neon-fast shim was removed, while pluginB's neon-fast-mcp shim & unrelated file survived
+    await assert.rejects(fs.lstat(path.join(binDir, shimFileName("neon-fast"))));
     assert.ok(await fs.lstat(mcpShim));
     assert.equal(await fs.readFile(unrelated, "utf8"), "unrelated");
 
@@ -1200,7 +1200,7 @@ describe("installer --bin-shim", () => {
       [INSTALL_SCRIPT, "uninstall", "--target", pluginB, "--bin-shim-dir", binDir, "--no-enable"],
       { env, encoding: "utf8" },
     );
-    assert.match(rmDangling, /Removed bin shim\(s\) from .*agy-fast-neo-mcp(?:\.cmd)?/);
+    assert.match(rmDangling, /Removed bin shim\(s\) from .*neon-fast-mcp(?:\.cmd)?/);
     await assert.rejects(fs.lstat(mcpShim));
   });
 

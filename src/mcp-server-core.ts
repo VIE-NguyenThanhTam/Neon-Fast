@@ -238,10 +238,10 @@ export function parseMcpServerCliArgs(
   }
   if (tools === undefined) {
     const envTools =
-      env.AGY_FAST_NEO_TOOLS?.trim() || env.AGY_FAST_TOOLS?.trim();
+      env.NEON_FAST_TOOLS?.trim() || env.AGY_FAST_TOOLS?.trim();
     if (envTools) {
-      const envName = env.AGY_FAST_NEO_TOOLS?.trim()
-        ? "AGY_FAST_NEO_TOOLS"
+      const envName = env.NEON_FAST_TOOLS?.trim()
+        ? "NEON_FAST_TOOLS"
         : "AGY_FAST_TOOLS";
       try {
         tools = parseToolFilter(envTools, envName);
@@ -277,19 +277,19 @@ export function parseServerCliArgs(
 export function printMcpServerHelp(): void {
   process.stdout.write(
     [
-      "agy-fast-neo MCP stdio server",
+      "neon-fast MCP stdio server",
       "",
       "Usage:",
-      "  agy-fast-neo-mcp [--tools <tool1,tool2,...>] [--schema-compat <standard|minimal>]",
-      "  agy-fast-neo mcp [--tools <tool1,tool2,...>] [--schema-compat <standard|minimal>]",
-      "  agy-fast-neo-mcp --cli <search|outline|slice|edit|check> [args...]",
+      "  neon-fast-mcp [--tools <tool1,tool2,...>] [--schema-compat <standard|minimal>]",
+      "  neon-fast mcp [--tools <tool1,tool2,...>] [--schema-compat <standard|minimal>]",
+      "  neon-fast-mcp --cli <search|outline|slice|edit|check> [args...]",
       "",
       "Options:",
       "  --tools <list>",
       "      Comma-separated subset of MCP tools to expose",
-      `      (valid: ${ALL_MCP_TOOLS.join(", ")}; env: AGY_FAST_NEO_TOOLS / AGY_FAST_TOOLS).`,
+      `      (valid: ${ALL_MCP_TOOLS.join(", ")}; env: NEON_FAST_TOOLS / AGY_FAST_TOOLS).`,
       "  --schema-compat <standard|minimal>",
-      "      Schema keyword profile for tools/list (env: AGY_FAST_NEO_SCHEMA_COMPAT / AGY_FAST_SCHEMA_COMPAT).",
+      "      Schema keyword profile for tools/list (env: NEON_FAST_SCHEMA_COMPAT / AGY_FAST_SCHEMA_COMPAT).",
       "      'minimal' strips constraint/annotation keywords (minimum/maximum/minItems/maxItems/additionalProperties/default)",
       "      for strict JSON Schema subset hosts while keeping all runtime checks intact.",
       "  -h, --help",
@@ -591,7 +591,7 @@ export function createAgyFastServer(
   const schemaCompat: SchemaCompatMode =
     options.schemaCompat ??
     parseSchemaCompatMode(
-      env.AGY_FAST_NEO_SCHEMA_COMPAT || env.AGY_FAST_SCHEMA_COMPAT,
+      env.NEON_FAST_SCHEMA_COMPAT || env.AGY_FAST_SCHEMA_COMPAT,
     ) ??
     "standard";
   const applySchemaCompat = (def: McpToolDefinition): McpToolDefinition =>
@@ -696,7 +696,7 @@ export function createAgyFastServer(
   };
 
   const server = new McpStdioServer({
-    name: "agy-fast-neo",
+    name: "neon-fast",
     version: SERVER_VERSION,
     instructions:
       "Batch independent searches, outlines, edits, and checks in one call (8800B inline cap); keep 1-2 <=800L reads or >150L known ranges on parallel read_file. Always pass absolute workspace cwd if roots/list is unavailable. Lazy read_slices accepts { cwd?, outlines?: string[], slices?: [{ path, ranges: [[s,e]] }], lineRanges?: ['path:s-e,s2-e2'], maxChars?: 8500 }.",

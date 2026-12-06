@@ -46,7 +46,7 @@ describe("PreInvocation context guard", () => {
   let tmpDir: string;
 
   before(async () => {
-    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-neo-ctxguard-"));
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "neon-fast-ctxguard-"));
   });
 
   after(async () => {
@@ -57,7 +57,7 @@ describe("PreInvocation context guard", () => {
     const cacheDir = path.join(tmpDir, "cache");
     const env: NodeJS.ProcessEnv = {
       ...process.env,
-      AGY_FAST_NEO_CACHE_DIR: cacheDir,
+      NEON_FAST_CACHE_DIR: cacheDir,
     };
     const transcriptPath = path.join(tmpDir, "transcript.jsonl");
     const convId = "conv-orchestrator-1";
@@ -126,7 +126,7 @@ describe("PreInvocation context guard", () => {
     );
     assert.ok(warnEval);
     assert.equal(warnEval.tier, 1);
-    assert.match(warnEval.message, /\[agy-fast context\] 285K\/512K \(56%\)/);
+    assert.match(warnEval.message, /\[neon-fast context\] 285K\/512K \(56%\)/);
     assert.match(warnEval.message, /exit_plan_mode/);
     assert.match(warnEval.message, /Plan mode is read-only/i);
 
@@ -194,7 +194,7 @@ describe("PreInvocation context guard", () => {
     );
     assert.ok(critEval);
     assert.equal(critEval.tier, 2);
-    assert.match(critEval.message, /\[agy-fast context\] CRITICAL 415K\/512K \(81%\)/);
+    assert.match(critEval.message, /\[neon-fast context\] CRITICAL 415K\/512K \(81%\)/);
     assert.match(critEval.message, /exit_plan_mode/);
     assert.match(critEval.message, /Plan mode is read-only/i);
     assert.equal(
@@ -240,11 +240,11 @@ describe("PreInvocation context guard", () => {
     assert.ok(postCompactWarn);
     assert.equal(postCompactWarn.tier, 1);
 
-    // 7. Disabled via AGY_FAST_NEO_CONTEXT_GUARD=0
+    // 7. Disabled via NEON_FAST_CONTEXT_GUARD=0
     assert.equal(
       await evaluateContextGuard(
         { conversationId: "conv-disabled", transcriptPath, modelName: "gemini-4-neon-high", invocationNum: 11 },
-        { env: { ...env, AGY_FAST_NEO_CONTEXT_GUARD: "0" } },
+        { env: { ...env, NEON_FAST_CONTEXT_GUARD: "0" } },
       ),
       null,
     );
@@ -295,7 +295,7 @@ describe("PreInvocation context guard", () => {
       }) + "\n",
       "utf8",
     );
-    const env = { ...process.env, AGY_FAST_NEO_CACHE_DIR: path.join(tmpDir, "cli-cache") };
+    const env = { ...process.env, NEON_FAST_CACHE_DIR: path.join(tmpDir, "cli-cache") };
     const hitRes = await runPreInvocationCli(
       JSON.stringify({
         conversationId: "cli-smoke-1",
@@ -312,7 +312,7 @@ describe("PreInvocation context guard", () => {
     };
     assert.match(
       parsed.injectSteps?.[0]?.systemMessage?.systemMessage || "",
-      /\[agy-fast context\] 290K\/512K \(57%\)/,
+      /\[neon-fast context\] 290K\/512K \(57%\)/,
     );
     assert.doesNotMatch(
       parsed.injectSteps?.[0]?.systemMessage?.systemMessage || "",
@@ -324,7 +324,7 @@ describe("PreInvocation context guard", () => {
     const cacheDir = path.join(tmpDir, "cache-auto");
     const env: NodeJS.ProcessEnv = {
       ...process.env,
-      AGY_FAST_NEO_CACHE_DIR: cacheDir,
+      NEON_FAST_CACHE_DIR: cacheDir,
     };
     const transcriptPath = path.join(tmpDir, "long-hydrogen-transcript.jsonl");
     const convId = "conv-long-hydrogen-auto";
@@ -431,7 +431,7 @@ describe("PreInvocation context guard", () => {
     );
     assert.ok(tier1Auto);
     assert.equal(tier1Auto.tier, 1);
-    assert.match(tier1Auto.message, /\[agy-fast context\] 285K\/512K \(56%\)/);
+    assert.match(tier1Auto.message, /\[neon-fast context\] 285K\/512K \(56%\)/);
     assert.equal(
       await evaluateContextGuard(
         { conversationId: reviewConvId, transcriptPath: warnTranscriptPath, modelName: "auto", invocationNum: 48 },
@@ -481,14 +481,14 @@ describe("PreInvocation context guard", () => {
     );
     assert.ok(tier2Auto);
     assert.equal(tier2Auto.tier, 2);
-    assert.match(tier2Auto.message, /\[agy-fast context\] CRITICAL 415K\/512K \(81%\)/);
+    assert.match(tier2Auto.message, /\[neon-fast context\] CRITICAL 415K\/512K \(81%\)/);
   });
 
   it("handles >64KB single trailing lines, Neon High + Neon Low Orchestrator, standalone Hydrogen, -tiered exclusion, and >300KB streaks", async () => {
     const cacheDir = path.join(tmpDir, "cache-edge-cases");
     const env: NodeJS.ProcessEnv = {
       ...process.env,
-      AGY_FAST_NEO_CACHE_DIR: cacheDir,
+      NEON_FAST_CACHE_DIR: cacheDir,
     };
 
     // 1. Single trailing line > 64 KB at tail of transcript.jsonl
@@ -672,7 +672,7 @@ describe("PreInvocation context guard", () => {
     const cacheDir = path.join(tmpDir, "cache-regression-neo");
     const env: NodeJS.ProcessEnv = {
       ...process.env,
-      AGY_FAST_NEO_CACHE_DIR: cacheDir,
+      NEON_FAST_CACHE_DIR: cacheDir,
     };
 
     // 1. [plan review due] switches planState to plan_mode and fires Tier 1 on Planner
@@ -849,6 +849,6 @@ describe("PreInvocation context guard", () => {
     assert.ok(withOutputEval);
     assert.equal(withOutputEval.tier, 1);
     assert.equal(withOutputEval.ctxTokens, 280_500);
-    assert.match(withOutputEval.message, /\[agy-fast context\] 281K\/512K \(55%\)/);
+    assert.match(withOutputEval.message, /\[neon-fast context\] 281K\/512K \(55%\)/);
   });
 });

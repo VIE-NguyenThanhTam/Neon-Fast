@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 set -eu
 
-# agy-fast-neo one-command installer for macOS / Linux
+# neon-fast one-command installer for macOS / Linux
 # Local usage:
 #   ./install.sh
 #   ./install.sh --project /path/to/repo
@@ -10,7 +10,7 @@ set -eu
 # Remote usage:
 #   curl -fsSL https://raw.githubusercontent.com/VIE-NguyenThanhTam/Neon-Fast/main/install.sh | sh
 
-PLUGIN_NAME="agy-fast-neo"
+PLUGIN_NAME="neon-fast"
 DEFAULT_REPO="https://github.com/VIE-NguyenThanhTam/Neon-Fast.git"
 if [ -n "${HOME:-}" ]; then
   DEFAULT_TARGET="${HOME}/.gemini/config/plugins/${PLUGIN_NAME}"
@@ -53,11 +53,11 @@ case "$0" in
 esac
 
 # Verify plugin identity before running a local scripts/install.mjs. A different
-# plugin in the current workspace must never be mistaken for agy-fast.
+# plugin in the current workspace must never be mistaken for neon-fast.
 if [ -n "$SCRIPT_DIR" ] &&
    [ -f "${SCRIPT_DIR}/plugin.json" ] &&
    [ -f "${SCRIPT_DIR}/scripts/install.mjs" ] &&
-   node -e 'const fs = require("node:fs"); try { if (JSON.parse(fs.readFileSync(process.argv[1], "utf8")).name !== "agy-fast-neo") process.exit(1); } catch { process.exit(1); }' "${SCRIPT_DIR}/plugin.json"; then
+   node -e 'const fs = require("node:fs"); try { if (JSON.parse(fs.readFileSync(process.argv[1], "utf8")).name !== "neon-fast") process.exit(1); } catch { process.exit(1); }' "${SCRIPT_DIR}/plugin.json"; then
   if [ "${HAS_SUBCMD}" -eq 1 ]; then
     exec node "${SCRIPT_DIR}/scripts/install.mjs" "$@"
   else
@@ -71,20 +71,20 @@ if [ "${HAS_SUBCMD}" -eq 1 ] && [ "${1:-}" != "install" ] && [ -n "${DEFAULT_TAR
 fi
 
 # Remote clone mode when executed via pipe (e.g. curl -fsSL ... | sh)
-REPO_URL="${AGY_FAST_NEO_REPO:-${AGY_FAST_REPO:-${DEFAULT_REPO}}}"
+REPO_URL="${NEON_FAST_REPO:-${AGY_FAST_REPO:-${DEFAULT_REPO}}}"
 
 if ! command -v git >/dev/null 2>&1; then
   echo "Error: git is required for remote installation." >&2
   exit 1
 fi
 
-TMP_CLONE="$(mktemp -d "${TMPDIR:-/tmp}/agy-fast-install.XXXXXX")"
+TMP_CLONE="$(mktemp -d "${TMPDIR:-/tmp}/neon-fast-install.XXXXXX")"
 cleanup() {
   rm -rf "${TMP_CLONE}"
 }
 trap cleanup EXIT INT TERM
 
-echo "Cloning agy-fast-neo from ${REPO_URL}..."
+echo "Cloning neon-fast from ${REPO_URL}..."
 git clone --depth 1 "${REPO_URL}" "${TMP_CLONE}"
 
 if [ "${HAS_SUBCMD}" -eq 1 ]; then

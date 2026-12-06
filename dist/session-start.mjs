@@ -1,4 +1,4 @@
-// agy-fast-neo SessionStart Hook (bundled zero-dependency ESM)
+// neon-fast SessionStart Hook (bundled zero-dependency ESM)
 
 
 // src/session-start.ts
@@ -380,10 +380,10 @@ var HOST_COMPAT_RULES = [
     surface: "cli",
     minVersion: "1.5.0",
     // Antigravity CLI >= 1.5.8 supports `"eager": true` in mcp_config.json,
-    // which registers typed native mcp_agy-fast-neo_fast_* tools and bypasses
+    // which registers typed native mcp_neon-fast_fast_* tools and bypasses
     // lazy call_mcp_tool altogether (keeping token-saving native array edits).
     // Pre-eager CLI 1.5.0-1.5.7 keeps the JSON-string workaround automatically;
-    // any lazy/custom setup can still opt in via AGY_FAST_EDITS_FORMAT=string.
+    // any lazy/custom setup can still opt in via NEON_FAST_EDITS_FORMAT=string.
     maxVersionExclusive: "1.5.8",
     editsFormat: "string",
     reason: "Pre-eager Antigravity CLI 1.5.0-1.5.7 loads tools lazily via call_mcp_tool where long native edits arrays can drop to []; JSON array string avoids payload loss"
@@ -469,7 +469,7 @@ function isExplicitThirdPartyClient(rawName) {
 function parseSurfaceFromClientName(rawName) {
   if (typeof rawName !== "string") return null;
   const s = rawName.trim().toLowerCase();
-  if (!s || s.startsWith("agy-fast")) return null;
+  if (!s || s.startsWith("neon-fast") || s.startsWith("agy-fast")) return null;
   if (/^(?:google[-_\s]?)?antigravity[-_\s]?cli$/.test(s) || /^agy(?:[-_\s]?cli)?$/.test(s)) {
     return "cli";
   }
@@ -527,7 +527,7 @@ function detectHostIdentity(signals = {}) {
   const rawClientName = typeof signals.clientInfo?.name === "string" && signals.clientInfo.name.trim() ? signals.clientInfo.name.trim() : void 0;
   const rawClientVersion = typeof signals.clientInfo?.version === "string" && signals.clientInfo.version.trim() ? signals.clientInfo.version.trim() : void 0;
   const modelName = typeof signals.modelName === "string" && signals.modelName.trim() ? signals.modelName.trim() : void 0;
-  const override = parseHostOverride(env.AGY_FAST_NEO_HOST || env.AGY_FAST_HOST);
+  const override = parseHostOverride(env.NEON_FAST_HOST || env.AGY_FAST_HOST);
   if (override) {
     return {
       surface: override.surface,
@@ -613,7 +613,7 @@ function resolveHostCompat(signals = {}, rules = HOST_COMPAT_RULES) {
     if (rule.inlineMaxBytes !== void 0) inlineMaxBytes = rule.inlineMaxBytes;
     if (rule.reason) reasons.push(rule.reason);
   }
-  const envModeRaw = env.AGY_FAST_NEO_EDITS_FORMAT || env.AGY_FAST_EDITS_FORMAT;
+  const envModeRaw = env.NEON_FAST_EDITS_FORMAT || env.AGY_FAST_EDITS_FORMAT;
   const envMode = parseEditsFormatMode(envModeRaw);
   const cfgMode = parseEditsFormatMode(signals.configEditsFormat);
   let editsFormat = "array";
@@ -622,11 +622,11 @@ function resolveHostCompat(signals = {}, rules = HOST_COMPAT_RULES) {
   if (envMode === "array" || envMode === "string") {
     editsFormat = envMode;
     editsFormatSource = "env-override";
-    reason = `Forced by ${env.AGY_FAST_NEO_EDITS_FORMAT ? "AGY_FAST_NEO_EDITS_FORMAT" : "AGY_FAST_EDITS_FORMAT"}=${envMode}`;
+    reason = `Forced by ${env.NEON_FAST_EDITS_FORMAT ? "NEON_FAST_EDITS_FORMAT" : "AGY_FAST_EDITS_FORMAT"}=${envMode}`;
   } else if (envMode !== "auto" && (cfgMode === "array" || cfgMode === "string")) {
     editsFormat = cfgMode;
     editsFormatSource = "config-override";
-    reason = `Configured in agy-fast-neo config.json (editsFormat=${cfgMode})`;
+    reason = `Configured in neon-fast config.json (editsFormat=${cfgMode})`;
   } else if (ruleEditsFormat !== void 0) {
     editsFormat = ruleEditsFormat;
     editsFormatSource = "compat-rule";
@@ -647,12 +647,12 @@ function formatHostLabel(identity) {
 function formatSessionStartCompatNotice(compat) {
   if (compat.editsFormat !== "string") return null;
   const hostLabel = formatHostLabel(compat.identity);
-  return `[agy-fast compat] host=${hostLabel} | apply_edits.edits (lazy call_mcp_tool mode): pass as JSON array string (not native array) to avoid call_mcp_tool [] drops.`;
+  return `[neon-fast compat] host=${hostLabel} | apply_edits.edits (lazy call_mcp_tool mode): pass as JSON array string (not native array) to avoid call_mcp_tool [] drops.`;
 }
 function getConfigPath(env = process.env) {
-  const custom = env.AGY_FAST_NEO_CACHE_DIR?.trim() || env.AGY_FAST_CACHE_DIR?.trim();
+  const custom = env.NEON_FAST_CACHE_DIR?.trim() || env.AGY_FAST_CACHE_DIR?.trim();
   const home = process.platform === "win32" ? env.USERPROFILE || env.HOME || os.homedir() : env.HOME || env.USERPROFILE || os.homedir();
-  const cacheDir = custom ? path2.resolve(custom) : path2.join(home, ".gemini", "cache", "agy-fast-neo");
+  const cacheDir = custom ? path2.resolve(custom) : path2.join(home, ".gemini", "cache", "neon-fast");
   return path2.join(cacheDir, "config.json");
 }
 async function readSavedEditsFormat(env = process.env) {
@@ -754,7 +754,7 @@ function formatRuleLimitNotice(oversized, limitBytes = ANTIGRAVITY_RULE_FILE_MAX
   const sizeKb = (top.bytes / 1024).toFixed(1);
   const truncKb = (top.truncatedBytes / 1024).toFixed(1);
   const extra = oversized.length > 1 ? ` (+${oversized.length - 1} more)` : "";
-  return `[agy-fast rule-limit] ${top.relPath} is ${sizeKb}KB (>${limitBytes}B cap in Antigravity's ${limitBytes}B per-file rule cap; tail ~${truncKb}KB silently truncated${extra} \u2014 read tail via read_file if needed & advise splitting).`;
+  return `[neon-fast rule-limit] ${top.relPath} is ${sizeKb}KB (>${limitBytes}B cap in Antigravity's ${limitBytes}B per-file rule cap; tail ~${truncKb}KB silently truncated${extra} \u2014 read tail via read_file if needed & advise splitting).`;
 }
 var ACTIVE_HANDOFF_MAX_BYTES = 512 * 1024;
 var ACTIVE_HANDOFF_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1e3;
@@ -819,7 +819,7 @@ function formatHandoffNotice(info, nowMs = Date.now()) {
   } else {
     ageLabel = `${Math.floor(ageMinutes / (24 * 60))}d ago`;
   }
-  return `[agy-fast handoff] Active handoff: ${info.relPath} (${sizeLabel}, ${ageLabel}) \u2014 read via read_file if resuming this phase.`;
+  return `[neon-fast handoff] Active handoff: ${info.relPath} (${sizeLabel}, ${ageLabel}) \u2014 read via read_file if resuming this phase.`;
 }
 var HARDENED_GIT_BASE_ARGS = [
   "--no-optional-locks",
@@ -1647,7 +1647,7 @@ async function buildWorkspaceSnapshot(workspaceDir, options = {}) {
     getTwoLevelTree(workspaceDir, topRes, isHomeRoot, scanDeadline),
     getProjectManifestSummary(workspaceDir, topRes, isHomeRoot, scanDeadline)
   ]);
-  const header = `[agy-fast startup snapshot] Workspace: ${workspaceDir}`;
+  const header = `[neon-fast startup snapshot] Workspace: ${workspaceDir}`;
   const sections = [header, gitSummary, projectSummary, treeSummary].filter(
     (s) => Boolean(s)
   );
@@ -1920,8 +1920,8 @@ function canonicalizePathForStateKey(targetPath, platform = process.platform) {
   return platform === "win32" || platform === "darwin" ? normalized.toLowerCase() : normalized;
 }
 function getUpdaterPaths(env = process.env, pluginDir) {
-  const custom = env.AGY_FAST_NEO_CACHE_DIR?.trim() || env.AGY_FAST_CACHE_DIR?.trim();
-  const cacheDir = custom ? path5.resolve(custom) : path5.join(getHomeDir(env), ".gemini", "cache", "agy-fast-neo");
+  const custom = env.NEON_FAST_CACHE_DIR?.trim() || env.AGY_FAST_CACHE_DIR?.trim();
+  const cacheDir = custom ? path5.resolve(custom) : path5.join(getHomeDir(env), ".gemini", "cache", "neon-fast");
   let stateDir = cacheDir;
   if (!custom && pluginDir && pluginDir.trim()) {
     const defaultGlobalPluginDir = path5.join(
@@ -1929,7 +1929,7 @@ function getUpdaterPaths(env = process.env, pluginDir) {
       ".gemini",
       "config",
       "plugins",
-      "agy-fast-neo"
+      "neon-fast"
     );
     const canonPlugin = canonicalizePathForStateKey(pluginDir);
     const canonDefault = canonicalizePathForStateKey(defaultGlobalPluginDir);
@@ -2037,26 +2037,26 @@ function parseToolLoadingMode(raw) {
 async function resolveUpdaterSettings(env = process.env) {
   const cfg = await readUpdaterConfig(env);
   const envMode = parseAutoUpdateMode(
-    env.AGY_FAST_NEO_AUTO_UPDATE ?? env.AGY_FAST_AUTO_UPDATE
+    env.NEON_FAST_AUTO_UPDATE ?? env.AGY_FAST_AUTO_UPDATE
   );
   const cfgMode = parseAutoUpdateMode(cfg.autoUpdate);
   const mode = envMode ?? cfgMode ?? "notify";
   const envHours = Number.parseFloat(
-    env.AGY_FAST_NEO_UPDATE_INTERVAL_HOURS ?? env.AGY_FAST_UPDATE_INTERVAL_HOURS ?? ""
+    env.NEON_FAST_UPDATE_INTERVAL_HOURS ?? env.AGY_FAST_UPDATE_INTERVAL_HOURS ?? ""
   );
   const rawHours = Number.isFinite(envHours) && envHours >= 0.01 ? envHours : typeof cfg.checkIntervalHours === "number" && cfg.checkIntervalHours >= 0.01 ? cfg.checkIntervalHours : DEFAULT_CHECK_INTERVAL_HOURS;
   const checkIntervalHours = Math.max(0.01, Math.min(24 * 30, rawHours));
   const envChan = parseUpdateChannel(
-    env.AGY_FAST_NEO_UPDATE_CHANNEL ?? env.AGY_FAST_UPDATE_CHANNEL
+    env.NEON_FAST_UPDATE_CHANNEL ?? env.AGY_FAST_UPDATE_CHANNEL
   );
   const cfgChan = parseUpdateChannel(cfg.channel);
   const channel = envChan ?? cfgChan ?? "release";
   const envToolLoading = parseToolLoadingMode(
-    env.AGY_FAST_NEO_TOOL_LOADING ?? env.AGY_FAST_TOOL_LOADING
+    env.NEON_FAST_TOOL_LOADING ?? env.AGY_FAST_TOOL_LOADING
   );
   const cfgToolLoading = parseToolLoadingMode(cfg.toolLoading);
   const toolLoading = envToolLoading ?? cfgToolLoading ?? "core";
-  const repoUrl = env.AGY_FAST_NEO_REPO?.trim() || env.AGY_FAST_REPO?.trim() || cfg.repoUrl?.trim() || DEFAULT_REPO_URL;
+  const repoUrl = env.NEON_FAST_REPO?.trim() || env.AGY_FAST_REPO?.trim() || cfg.repoUrl?.trim() || DEFAULT_REPO_URL;
   return {
     mode,
     checkIntervalHours,
@@ -2093,7 +2093,7 @@ async function consumeSnapshotUpdateNotice(pluginDir, currentVersion, env = proc
       () => {
       }
     );
-    return `[agy-fast-neo] Auto-updated v${state.lastAppliedFrom} -> v${currentVersion} (rules/hooks active now; reload Desktop/IDE window if MCP was already running).`;
+    return `[neon-fast] Auto-updated v${state.lastAppliedFrom} -> v${currentVersion} (rules/hooks active now; reload Desktop/IDE window if MCP was already running).`;
   }
   const installerPath = path5.join(pluginDir, "scripts", "install.mjs");
   const isManualInstall = state.availableInstallKind === "symlink" || state.availableInstallKind === "dev-source" || state.availableInstallKind === "git-dirty";
@@ -2111,9 +2111,9 @@ async function consumeSnapshotUpdateNotice(pluginDir, currentVersion, env = proc
     const reason = state.availableReason ? ` (${state.availableReason})` : "";
     const urlSuffix = state.availableReleaseUrl ? ` | ${state.availableReleaseUrl}` : "";
     if (isManualInstall) {
-      return `[agy-fast-neo] Update available: v${currentVersion} -> v${ver}${reason}. Pull & build in repo, or skip: node "${installerPath}" update --skip-version ${ver}${urlSuffix}`;
+      return `[neon-fast] Update available: v${currentVersion} -> v${ver}${reason}. Pull & build in repo, or skip: node "${installerPath}" update --skip-version ${ver}${urlSuffix}`;
     }
-    return `[agy-fast-neo] Update available: v${currentVersion} -> v${ver}${reason}. Run: node "${installerPath}" update --prompt (or --skip-version ${ver})${urlSuffix}`;
+    return `[neon-fast] Update available: v${currentVersion} -> v${ver}${reason}. Run: node "${installerPath}" update --prompt (or --skip-version ${ver})${urlSuffix}`;
   }
   if (!state.availableVersion && state.availableCommit && state.availableCommit !== state.lastAppliedCommit && state.notifiedAvailableCommit !== state.availableCommit) {
     await writeUpdateState(
@@ -2127,9 +2127,9 @@ async function consumeSnapshotUpdateNotice(pluginDir, currentVersion, env = proc
     const reason = state.availableReason ? ` (${state.availableReason})` : "";
     const urlSuffix = state.availableReleaseUrl ? ` | ${state.availableReleaseUrl}` : "";
     if (isManualInstall) {
-      return `[agy-fast-neo] Update available on ${refLabel} (${shortSha})${reason}. Pull & build in repo.${urlSuffix}`;
+      return `[neon-fast] Update available on ${refLabel} (${shortSha})${reason}. Pull & build in repo.${urlSuffix}`;
     }
-    return `[agy-fast-neo] Update available on ${refLabel} (${shortSha})${reason}. Run: node "${installerPath}" update --prompt${urlSuffix}`;
+    return `[neon-fast] Update available on ${refLabel} (${shortSha})${reason}. Run: node "${installerPath}" update --prompt${urlSuffix}`;
   }
   return null;
 }

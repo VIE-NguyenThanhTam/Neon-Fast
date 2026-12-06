@@ -3000,4 +3000,42 @@ describe("benchmark analyzer & CLI", () => {
     assert.match(md, /orch-sync:1/);
     assert.match(md, /neo:1, legacy:1/);
   });
+
+  it("recognizes [neon-fast startup snapshot], mcp_neon-fast_fast_*, and neon-fast-mcp --cli", () => {
+    const steps: TranscriptStep[] = [
+      {
+        type: "SYSTEM_MESSAGE",
+        created_at: "2026-12-07T03:00:00Z",
+        content: "[neon-fast startup snapshot] Workspace: /repo",
+      },
+      {
+        type: "PLANNER_RESPONSE",
+        created_at: "2026-12-07T03:00:05Z",
+        model: "gemini-4-neon-high",
+        input_tokens: 10_000,
+        cache_read_tokens: 8_000,
+        output_tokens: 200,
+        tool_calls: [
+          {
+            id: "nf1",
+            name: "mcp_neon-fast_fast_batch_search",
+            args: { queries: [{ type: "text", pattern: "foo" }, { type: "text", pattern: "bar" }] },
+          },
+          {
+            id: "nf2",
+            name: "run_command",
+            args: { CommandLine: "neon-fast-mcp --cli check \"npm test\"" },
+          },
+        ],
+      },
+      { type: "GENERIC", tool_call_id: "nf1", created_at: "2026-12-07T03:00:06Z", content: "ok" },
+      { type: "GENERIC", tool_call_id: "nf2", created_at: "2026-12-07T03:00:07Z", content: "ok" },
+    ];
+    const m = analyzeTranscriptSessions([steps]);
+    assert.equal(m.sessionsWithSnapshot, 1);
+    assert.equal(m.agyFastPluginBreakdown.neo, 2);
+    assert.equal(m.agyFastPluginBreakdown.legacy, 0);
+    assert.equal(m.agyFastToolCalls.batch_search, 1);
+    assert.equal(m.agyFastToolCalls.run_checks, 1);
+  });
 });

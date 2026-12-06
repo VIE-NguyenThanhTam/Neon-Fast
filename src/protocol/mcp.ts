@@ -210,7 +210,7 @@ export class McpStdioServer {
     }
     this.rootsRequestCount += 1;
     const seq = this.rootsRequestCount;
-    const id = `agy-fast-roots-${seq}`;
+    const id = `neon-fast-roots-${seq}`;
     const timer = setTimeout(() => {
       if (this.pendingRoots.delete(id)) {
         this.pruneKnownRootsIds();

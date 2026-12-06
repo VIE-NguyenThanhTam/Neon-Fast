@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
-const PLUGIN_NAME = "agy-fast-neo";
+const PLUGIN_NAME = "neon-fast";
 const EXPECTED_MCP_TOOLS = [
   "batch_search",
   "apply_edits",
@@ -24,9 +24,9 @@ const CORE_EAGER_MCP_TOOLS = [
   "run_checks",
 ];
 const BUNDLED_SKILLS = [
-  "agy-fast-neo-handoff",
-  "agy-fast-neo-visual-verify",
-  "agy-fast-neo-swarm-cli",
+  "neon-fast-handoff",
+  "neon-fast-visual-verify",
+  "neon-fast-swarm-cli",
 ];
 const SUPPORTED_MCP_CONFIG_HOSTS = [
   "mcp-only",
@@ -35,11 +35,11 @@ const SUPPORTED_MCP_CONFIG_HOSTS = [
   "antigravity",
 ];
 const MAX_LOCAL_RULE_BYTES = 256 * 1024;
-const BIN_SHIM_MARKER = "agy-fast-neo-bin-shim";
+const BIN_SHIM_MARKER = "neon-fast-bin-shim";
 const MAX_BIN_SHIM_WRAPPER_BYTES = 8 * 1024;
 const BIN_SHIM_SPECS = [
-  { name: "agy-fast-neo", relTarget: path.join("scripts", "install.mjs") },
-  { name: "agy-fast-neo-mcp", relTarget: path.join("dist", "mcp-server.mjs") },
+  { name: "neon-fast", relTarget: path.join("scripts", "install.mjs") },
+  { name: "neon-fast-mcp", relTarget: path.join("dist", "mcp-server.mjs") },
 ];
 
 const RUNTIME_FILES = [
@@ -47,9 +47,9 @@ const RUNTIME_FILES = [
   "mcp_config.json",
   "hooks.json",
   "rules/AGENTS.md",
-  "skills/agy-fast-neo-handoff/SKILL.md",
-  "skills/agy-fast-neo-visual-verify/SKILL.md",
-  "skills/agy-fast-neo-swarm-cli/SKILL.md",
+  "skills/neon-fast-handoff/SKILL.md",
+  "skills/neon-fast-visual-verify/SKILL.md",
+  "skills/neon-fast-swarm-cli/SKILL.md",
   "assets/logo.svg",
   "dist/mcp-server.mjs",
   "dist/session-start.mjs",
@@ -100,7 +100,7 @@ function getGlobalPluginDir() {
 
 function getUpdaterCacheDir() {
   const custom =
-    process.env.AGY_FAST_NEO_CACHE_DIR?.trim() ||
+    process.env.NEON_FAST_CACHE_DIR?.trim() ||
     process.env.AGY_FAST_CACHE_DIR?.trim();
   return custom
     ? path.resolve(custom)
@@ -109,7 +109,7 @@ function getUpdaterCacheDir() {
 
 async function getUpdaterStatePath(targetDir) {
   const custom =
-    process.env.AGY_FAST_NEO_CACHE_DIR?.trim() ||
+    process.env.NEON_FAST_CACHE_DIR?.trim() ||
     process.env.AGY_FAST_CACHE_DIR?.trim();
   const cacheDir = getUpdaterCacheDir();
   if (custom || !targetDir || !String(targetDir).trim()) {
@@ -377,28 +377,28 @@ function parseArgs(argv) {
 }
 
 function printHelp() {
-  console.log(`agy-fast-neo installer
+  console.log(`neon-fast installer
 
 Usage:
   node scripts/install.mjs [command] [options]
 
 Commands:
-  install      Install agy-fast-neo plugin (default)
+  install      Install neon-fast plugin (default)
   update       Check for and apply plugin updates from GitHub releases
   config       View or persist auto-update preferences
   mcp-config   Print standard MCP JSON config snippet (or generic rules via --rules)
-  uninstall    Remove installed agy-fast-neo plugin
+  uninstall    Remove installed neon-fast plugin
   status       Check installation and run live health checks
   doctor       Alias for status
   mcp          Start standalone MCP stdio server (forwards extra args)
 
 Options:
-  --project [dir]               Install/update <dir>/.agents/plugins/agy-fast-neo
+  --project [dir]               Install/update <dir>/.agents/plugins/neon-fast
   --target <dir>                Use a custom plugin directory
   --link                        Create a symlink to this repository (dev mode)
-  --bin-shim                    (install/update) Expose agy-fast-neo & agy-fast-neo-mcp in an existing user PATH dir (e.g. ~/.local/bin)
+  --bin-shim                    (install/update) Expose neon-fast & neon-fast-mcp in an existing user PATH dir (e.g. ~/.local/bin)
   --bin-shim-dir <dir>          Install, inspect, or remove bin shims in <dir> (implies --bin-shim)
-  --no-enable                   Skip running 'agy plugin enable agy-fast-neo'
+  --no-enable                   Skip running 'agy plugin enable neon-fast'
   --no-acp                      Skip syncing isolated T3 Code ACP / GEMINI_HOME profiles
   --check                       (update) Check for newer versions without applying
   --prompt, --interactive, -i   (update) Check GitHub and ask before updating ([y]es/[n]o/[s]kip)
@@ -562,7 +562,7 @@ function renderPosixShimWrapper(targetScriptPath) {
   return [
     "#!/usr/bin/env sh",
     `# ${BIN_SHIM_MARKER}`,
-    `# agy-fast-neo-target: ${JSON.stringify(targetScriptPath)}`,
+    `# neon-fast-target: ${JSON.stringify(targetScriptPath)}`,
     `exec node ${quotedTarget} "$@"`,
     "",
   ].join("\n");
@@ -618,7 +618,7 @@ function renderWindowsCmdShim(targetScriptPath) {
       ".catch(function(e){console.error(e);process.exit(1);});";
     return [
       `@rem ${BIN_SHIM_MARKER}`,
-      `@rem agy-fast-neo-target: ${toAsciiJsonString(raw)}`,
+      `@rem neon-fast-target: ${toAsciiJsonString(raw)}`,
       "@setlocal DisableDelayedExpansion",
       `@node -e "${trampoline}" -- %*`,
       "",
@@ -637,14 +637,14 @@ function parseShimWrapper(content) {
   const lines = content.split(/\r?\n/).map((l) => l.trim());
   const hasMarker = lines.some(
     (l) =>
-      /^#[ \t]*agy-fast-neo-bin-shim$/i.test(l) ||
-      /^@?rem[ \t]+agy-fast-neo-bin-shim$/i.test(l),
+      /^#[ \t]*neon-fast-bin-shim$/i.test(l) ||
+      /^@?rem[ \t]+neon-fast-bin-shim$/i.test(l),
   );
   if (!hasMarker) {
     return { hasMarker: false, targetPath: null };
   }
   for (const line of lines) {
-    const targetMetaMatch = /^(?:#|@?rem)[ \t]+agy-fast-neo-target:/i.exec(line);
+    const targetMetaMatch = /^(?:#|@?rem)[ \t]+neon-fast-target:/i.exec(line);
     if (targetMetaMatch) {
       const rawJson = line.slice(targetMetaMatch[0].length).trim();
       try {
@@ -708,11 +708,11 @@ function pathMatchesRelTarget(candidatePath, relTarget) {
 async function inspectPluginDirOwnership(pluginRoot) {
   const manifest = await readJsonSafe(path.join(pluginRoot, "plugin.json"));
   if (manifest && typeof manifest.name === "string") {
-    return manifest.name === PLUGIN_NAME ? "agy-fast" : "other";
+    return manifest.name === PLUGIN_NAME ? "neon-fast" : "other";
   }
   const pkg = await readJsonSafe(path.join(pluginRoot, "package.json"));
   if (pkg && typeof pkg.name === "string") {
-    return pkg.name === PLUGIN_NAME ? "agy-fast" : "other";
+    return pkg.name === PLUGIN_NAME ? "neon-fast" : "other";
   }
   return (await isDirSafe(pluginRoot)) ? "unknown-dir" : "missing";
 }
@@ -799,7 +799,7 @@ async function inspectBinShim(binDir, spec) {
     const isExecutable =
       process.platform === "win32" ||
       Boolean(targetStat && (targetStat.mode & 0o111) !== 0);
-    const ok = ownership === "agy-fast" && Boolean(targetStat?.isFile()) && isExecutable;
+    const ok = ownership === "neon-fast" && Boolean(targetStat?.isFile()) && isExecutable;
     return {
       spec,
       fileName,
@@ -1052,7 +1052,7 @@ async function installBinShims(resolvedPluginDir, opts) {
     }
     if (opts.binShimDir && !onPath) {
       console.log(
-        `Note: ${binDir} is not currently on PATH; add it to PATH or invoke ${path.join(binDir, getBinShimFileName("agy-fast-neo"))} directly.`,
+        `Note: ${binDir} is not currently on PATH; add it to PATH or invoke ${path.join(binDir, getBinShimFileName("neon-fast"))} directly.`,
       );
     }
   }
@@ -1234,7 +1234,7 @@ async function removeTargetPath(targetPath, stat, { quiet = false } = {}) {
 
 async function verifyMcpServerLive(mcpScriptPath) {
   const cleanMcpEnv = { ...process.env };
-  delete cleanMcpEnv.AGY_FAST_NEO_TOOLS;
+  delete cleanMcpEnv.NEON_FAST_TOOLS;
   delete cleanMcpEnv.AGY_FAST_TOOLS;
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [mcpScriptPath], {
@@ -1304,7 +1304,7 @@ async function verifyMcpServerLive(mcpScriptPath) {
         params: {
           protocolVersion: "2025-03-26",
           capabilities: {},
-          clientInfo: { name: "agy-fast-neo-doctor", version: "1.0" },
+          clientInfo: { name: "neon-fast-doctor", version: "1.0" },
         },
       }) + "\n",
     );
@@ -1324,7 +1324,7 @@ async function verifySessionStartLive(hookScriptPath, sampleWorkspace) {
     const child = spawn(process.execPath, [hookScriptPath], {
       stdio: ["pipe", "pipe", "pipe"],
       windowsHide: true,
-      env: { ...process.env, AGY_FAST_AUTO_UPDATE: "off" },
+      env: { ...process.env, NEON_FAST_AUTO_UPDATE: "off", AGY_FAST_AUTO_UPDATE: "off" },
     });
     let stdout = "";
     const timer = setTimeout(() => {
@@ -1511,7 +1511,7 @@ async function resolveEffectiveToolLoading(explicitOverride = "") {
   const explicit = parseToolLoadingValue(explicitOverride);
   if (explicit) return explicit;
   const fromEnv = parseToolLoadingValue(
-    process.env.AGY_FAST_NEO_TOOL_LOADING || process.env.AGY_FAST_TOOL_LOADING || "",
+    process.env.NEON_FAST_TOOL_LOADING || process.env.AGY_FAST_TOOL_LOADING || "",
   );
   if (fromEnv) return fromEnv;
   const cfgPath = path.join(getUpdaterCacheDir(), "config.json");
@@ -2280,7 +2280,7 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
 
   if (!exists) {
     if (!quiet) {
-      console.log(`agy-fast-neo is not installed at: ${targetDir}`);
+      console.log(`neon-fast is not installed at: ${targetDir}`);
     }
     return { ok: false, report };
   }
@@ -2317,22 +2317,22 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
   const updaterCfg = (await readJsonSafe(path.join(cacheDir, "config.json"))) || {};
   const updaterState = (await readJsonSafe(statePath)) || {};
   const effectiveAutoMode =
-    process.env.AGY_FAST_NEO_AUTO_UPDATE?.trim().toLowerCase() ||
+    process.env.NEON_FAST_AUTO_UPDATE?.trim().toLowerCase() ||
     process.env.AGY_FAST_AUTO_UPDATE?.trim().toLowerCase() ||
     updaterCfg.autoUpdate ||
     "notify";
   const effectiveInterval =
-    process.env.AGY_FAST_NEO_UPDATE_INTERVAL_HOURS?.trim() ||
+    process.env.NEON_FAST_UPDATE_INTERVAL_HOURS?.trim() ||
     process.env.AGY_FAST_UPDATE_INTERVAL_HOURS?.trim() ||
     updaterCfg.checkIntervalHours ||
     4;
   const effectiveChannel =
-    process.env.AGY_FAST_NEO_UPDATE_CHANNEL?.trim().toLowerCase() ||
+    process.env.NEON_FAST_UPDATE_CHANNEL?.trim().toLowerCase() ||
     process.env.AGY_FAST_UPDATE_CHANNEL?.trim().toLowerCase() ||
     updaterCfg.channel ||
     "release";
   const rawEnvEditsFormat =
-    process.env.AGY_FAST_NEO_EDITS_FORMAT?.trim().toLowerCase() ||
+    process.env.NEON_FAST_EDITS_FORMAT?.trim().toLowerCase() ||
     process.env.AGY_FAST_EDITS_FORMAT?.trim().toLowerCase() ||
     "";
   const validEnvEditsFormat = ["auto", "array", "string"].includes(rawEnvEditsFormat)
@@ -2346,7 +2346,7 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
   const effectiveEditsFormat = validEnvEditsFormat || validCfgEditsFormat || "auto";
   const effectiveToolLoading =
     parseToolLoadingValue(
-      process.env.AGY_FAST_NEO_TOOL_LOADING || process.env.AGY_FAST_TOOL_LOADING || "",
+      process.env.NEON_FAST_TOOL_LOADING || process.env.AGY_FAST_TOOL_LOADING || "",
     ) ||
     parseToolLoadingValue(updaterCfg.toolLoading) ||
     "core";
@@ -2360,7 +2360,7 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
     (t) => installedToolsMap?.[t]?.eager === true,
   ).length;
   const rawHostOverride =
-    process.env.AGY_FAST_NEO_HOST?.trim() || process.env.AGY_FAST_HOST?.trim() || "";
+    process.env.NEON_FAST_HOST?.trim() || process.env.AGY_FAST_HOST?.trim() || "";
   const validHostOverride =
     /^(?:cli|desktop|app|antigravity|ide|unknown)(?:[@\-/\s]v?\d+\.\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?)?$/i.test(
       rawHostOverride,
@@ -2484,7 +2484,7 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
     report.agyValidated === false ? await hasLocalRuleFiles(targetDir) : false;
 
   if (!quiet) {
-    console.log("agy-fast-neo health check:");
+    console.log("neon-fast health check:");
     console.log(`  - Plugin path : ${targetDir}`);
     console.log(`  - Version     : v${installedVersion}`);
     console.log(`  - Node.js     : v${nodeVer} (OK)`);
@@ -2514,10 +2514,10 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
     if (report.globalConflict) {
       const gc = report.globalConflict;
       console.log(
-        `  - Global sync : CONFLICT — global ${gc.globalDir} (v${gc.globalVersion}, ${gc.globalEagerCount}/${EXPECTED_MCP_TOOLS.length} eager) shares server 'agy-fast-neo_fast' with this project install (v${gc.localVersion}, ${gc.localEagerCount}/${EXPECTED_MCP_TOOLS.length} eager).`,
+        `  - Global sync : CONFLICT — global ${gc.globalDir} (v${gc.globalVersion}, ${gc.globalEagerCount}/${EXPECTED_MCP_TOOLS.length} eager) shares server 'neon-fast_fast' with this project install (v${gc.localVersion}, ${gc.localEagerCount}/${EXPECTED_MCP_TOOLS.length} eager).`,
       );
       console.log(
-        "      Tip: Antigravity Desktop reuses an already-running global 'agy-fast-neo_fast' MCP process; disable global agy-fast-neo in Customizations or promote this build globally + reload to activate local MCP schemas/core mode.",
+        "      Tip: Antigravity Desktop reuses an already-running global 'neon-fast_fast' MCP process; disable global neon-fast in Customizations or promote this build globally + reload to activate local MCP schemas/core mode.",
       );
     }
     if (report.legacyConflict) {
@@ -2614,7 +2614,7 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
       if (shimDirReport.status === "none") {
         const foreignNote =
           shimDirReport.foreign.length > 0
-            ? ` (non-agy-fast-neo present: ${shimDirReport.foreign.map((f) => f.fileName).join(", ")})`
+            ? ` (non-neon-fast present: ${shimDirReport.foreign.map((f) => f.fileName).join(", ")})`
             : "";
         console.log(`  - Bin shims   : none in ${shimDirReport.binDir}${foreignNote}`);
         continue;
@@ -2637,7 +2637,7 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
           : "";
       const foreignSuffix =
         shimDirReport.foreign.length > 0
-          ? `; non-agy-fast-neo skipped: ${shimDirReport.foreign.map((f) => f.fileName).join(", ")}`
+          ? `; non-neon-fast skipped: ${shimDirReport.foreign.map((f) => f.fileName).join(", ")}`
           : "";
       console.log(
         `  - Bin shims   : OK (${okNames} in ${shimDirReport.binDir}${targetSuffix}${foreignSuffix})`,
@@ -2655,7 +2655,7 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
       );
       if (stg.totalTrackedBytes >= STORAGE_WARN_BYTES || stg.staleSessions60d >= 50) {
         console.log(
-          "      Tip: archive or prune old local Antigravity conversations/brain sessions (e.g. ~/.gemini/antigravity* or custom GEMINI_HOME) periodically to keep disk & benchmark scans lean (read-only notice; agy-fast-neo never deletes your history).",
+          "      Tip: archive or prune old local Antigravity conversations/brain sessions (e.g. ~/.gemini/antigravity* or custom GEMINI_HOME) periodically to keep disk & benchmark scans lean (read-only notice; neon-fast never deletes your history).",
         );
       }
     }
@@ -2800,7 +2800,7 @@ async function runInstall(opts) {
     await applyToolLoadingToCopiedPluginDir(resolvedDst, effectiveToolLoading);
     const { restored } = await restoreLocalRuleFiles(resolvedDst, preservedLocalRules);
     if (!opts.quiet) {
-      console.log(`Installed agy-fast-neo to ${resolvedDst}`);
+      console.log(`Installed neon-fast to ${resolvedDst}`);
       if (inPlaceSynced) {
         console.log(
           `Note: ${resolvedDst} was locked by a running process; updated files atomically in-place. Reload your host window to load the new MCP server.`,
@@ -2885,11 +2885,11 @@ async function runInstall(opts) {
   if (!opts.quiet) {
     console.log("");
     console.log("Installation complete. Next steps:");
-    console.log("  - Antigravity CLI (agy)    : Start a new session to activate agy-fast-neo.");
-    console.log("  - Antigravity Desktop / IDE: Open Customizations -> Installed and ensure 'agy-fast-neo' is enabled.");
+    console.log("  - Antigravity CLI (agy)    : Start a new session to activate neon-fast.");
+    console.log("  - Antigravity Desktop / IDE: Open Customizations -> Installed and ensure 'neon-fast' is enabled.");
     if (isolatedTargets.length > 0) {
       console.log(
-        `  - T3 Code / ACP (${isolatedTargets.length})        : Start a new thread (or reload provider) to activate agy-fast-neo.`,
+        `  - T3 Code / ACP (${isolatedTargets.length})        : Start a new thread (or reload provider) to activate neon-fast.`,
       );
     }
   }
@@ -2933,7 +2933,7 @@ async function runConfig(opts) {
   }
 
   if (!opts.quiet) {
-    console.log(`agy-fast-neo updater config (${cfgPath}):`);
+    console.log(`neon-fast updater config (${cfgPath}):`);
     console.log(`  - autoUpdate        : ${cfg.autoUpdate || "notify"}`);
     console.log(`  - checkIntervalHours: ${cfg.checkIntervalHours || 4}`);
     console.log(`  - channel           : ${cfg.channel || "release"}`);
@@ -2988,7 +2988,7 @@ async function runUpdate(opts) {
   const resolvedDst = path.resolve(opts.targetDir);
   if (!(await pathExists(resolvedDst))) {
     throw new Error(
-      `agy-fast-neo is not installed at ${resolvedDst}. Run 'install' first.`,
+      `neon-fast is not installed at ${resolvedDst}. Run 'install' first.`,
     );
   }
 
@@ -3009,7 +3009,7 @@ async function runUpdate(opts) {
     ? repoUpdater
     : installedUpdater;
   if (!(await pathExists(updaterPath))) {
-    throw new Error("Missing dist/updater.mjs. Run 'npm run build' or reinstall agy-fast-neo.");
+    throw new Error("Missing dist/updater.mjs. Run 'npm run build' or reinstall neon-fast.");
   }
 
   const runSkipCommand = (rawVer) => {
@@ -3079,7 +3079,7 @@ async function runUpdate(opts) {
       const isManagedUpdate =
         checkParsed.installKind === "copied" || checkParsed.installKind === "git-clone";
       const question = isManagedUpdate
-        ? `Update agy-fast-neo ${targetLabel} now? [y]es / [n]o / [s]kip this version (default: n): `
+        ? `Update neon-fast ${targetLabel} now? [y]es / [n]o / [s]kip this version (default: n): `
         : `This install (${checkParsed.installKind}) requires manual git pull/build. Skip notifications for ${targetLabel}? [s]kip / [n]o (default: n): `;
 
       const decision = await promptUpdateDecision(question);
@@ -3294,7 +3294,7 @@ async function runUninstall(opts) {
       throw err;
     }
     if (!opts.quiet) {
-      console.log(`Removed agy-fast-neo from ${isolated.pluginDir} (${isolated.label})`);
+      console.log(`Removed neon-fast from ${isolated.pluginDir} (${isolated.label})`);
     }
   }
 
@@ -3308,7 +3308,7 @@ async function runUninstall(opts) {
       throw err;
     }
     if (!opts.quiet) {
-      console.log(`Removed agy-fast-neo from ${resolvedDst}`);
+      console.log(`Removed neon-fast from ${resolvedDst}`);
     }
   }
 
@@ -3404,7 +3404,7 @@ function renderMcpConfigSnippet(host, mcpEntryPosix, opts, selectedTools = null)
   return `${JSON.stringify(
     {
       mcpServers: {
-        "agy-fast-neo": {
+        "neon-fast": {
           command: "node",
           args,
         },
@@ -3468,7 +3468,7 @@ function renderGenericRulesTemplate(selectedTools, mcpEntryPosix) {
   }
   if (enabled.has("apply_edits")) {
     bullets.push(
-      "- **Safe multi-file edits**: Never call `apply_edits` in read-only plan modes; writes stay inside `cwd` by default (`AGY_FAST_ALLOW_OUTSIDE_CWD=1` to opt out). Use `create` XOR `hunks` per entry; omit `startLine`/`endLine` on unique code blocks (unique drifts `<=50` lines auto-recover); pass `bestEffort: true` when touching >=3 files so one mismatch does not roll back valid edits, pass `diff: true` for compact `+-2`-line diffs when helpful, and keep inline `verify` commands fast (<=45s; `verifyTimeoutSec` max `150`s).",
+      "- **Safe multi-file edits**: Never call `apply_edits` in read-only plan modes; writes stay inside `cwd` by default (`NEON_FAST_ALLOW_OUTSIDE_CWD=1` to opt out). Use `create` XOR `hunks` per entry; omit `startLine`/`endLine` on unique code blocks (unique drifts `<=50` lines auto-recover); pass `bestEffort: true` when touching >=3 files so one mismatch does not roll back valid edits, pass `diff: true` for compact `+-2`-line diffs when helpful, and keep inline `verify` commands fast (<=45s; `verifyTimeoutSec` max `150`s).",
     );
   }
   if (enabled.has("run_checks")) {
@@ -3504,9 +3504,9 @@ function renderGenericRulesTemplate(selectedTools, mcpEntryPosix) {
   }
 
   return [
-    "# agy-fast-neo Tool Routing Rules",
+    "# neon-fast Tool Routing Rules",
     "",
-    "Batch independent operations into one `agy-fast-neo` MCP call whenever possible (output hard-capped at <=8.8 KB UTF-8):",
+    "Batch independent operations into one `neon-fast` MCP call whenever possible (output hard-capped at <=8.8 KB UTF-8):",
     "",
     "| Task | Preferred Tool | Notes |",
     "| :--- | :--- | :--- |",

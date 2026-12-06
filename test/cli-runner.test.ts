@@ -72,7 +72,7 @@ describe("agy-fast --cli direct runner", () => {
     // 1. Help
     const helpRes = await runCliSubprocess(["--help"], { cwd: tmpDir });
     assert.equal(helpRes.code, 0);
-    assert.match(helpRes.stdout, /agy-fast-neo direct CLI mode/);
+    assert.match(helpRes.stdout, /neon-fast direct CLI mode/);
 
     // 2. Positional outline (even when stdin is left open, must NOT hang!)
     const outlineRes = await runCliSubprocess(["outline", "src/math.ts", "src/greet.ts"], {
@@ -202,7 +202,7 @@ describe("agy-fast --cli direct runner", () => {
       { cwd: tmpDir },
     );
     assert.equal(literalHelp.code, 0, literalHelp.stderr);
-    assert.doesNotMatch(literalHelp.stdout, /agy-fast-neo direct CLI mode/);
+    assert.doesNotMatch(literalHelp.stdout, /neon-fast direct CLI mode/);
     assert.match(literalHelp.stdout, /flag = '--help'/);
 
     const dashDashHelp = await runCliSubprocess(
@@ -215,7 +215,7 @@ describe("agy-fast --cli direct runner", () => {
     // Subcommand --help (not consumed by a value flag) still shows usage and exits 0
     const subHelp = await runCliSubprocess(["search", "--help"], { cwd: tmpDir });
     assert.equal(subHelp.code, 0);
-    assert.match(subHelp.stdout, /agy-fast-neo direct CLI mode/);
+    assert.match(subHelp.stdout, /neon-fast direct CLI mode/);
 
     // 2. Per-query --path scoping must not overwrite earlier queries
     const multiScoped = await runCliSubprocess(
@@ -369,7 +369,7 @@ describe("agy-fast --cli direct runner", () => {
       { cwd: tmpDir },
     );
     assert.equal(litHelpPat.code, 0, litHelpPat.stderr);
-    assert.doesNotMatch(litHelpPat.stdout, /agy-fast-neo direct CLI mode/);
+    assert.doesNotMatch(litHelpPat.stdout, /neon-fast direct CLI mode/);
     assert.match(litHelpPat.stdout, /flag = '--help'/);
 
     // 5. '--type' before '--' scopes only to the post-'--' query without retroactively retyping earlier '--pattern' queries

@@ -1,5 +1,5 @@
 ---
-name: agy-fast-neo-visual-verify
+name: neon-fast-visual-verify
 description: Inspect visual specs and rendered UI, SVG, chart, or browser PNG/MP4 outputs directly with Neon via read_file before finishing. Don't use for backend-only changes.
 ---
 

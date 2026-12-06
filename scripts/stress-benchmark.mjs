@@ -114,6 +114,7 @@ class McpTestClient {
 
   async start() {
     const spawnEnv = { ...this.env };
+    delete spawnEnv.NEON_FAST_TOOLS;
     delete spawnEnv.AGY_FAST_TOOLS;
     this.child = spawn(process.execPath, [...this.nodeArgs, MCP_SERVER], {
       env: spawnEnv,
@@ -138,7 +139,7 @@ class McpTestClient {
       capabilities: {},
       clientInfo: { name: "stress-benchmark", version: "1.0.0" },
     });
-    assert.ok(init.result?.serverInfo?.name === "agy-fast-neo", "initialize failed");
+    assert.ok(init.result?.serverInfo?.name === "neon-fast", "initialize failed");
     this.notify("notifications/initialized", {});
     return init.result;
   }
@@ -919,7 +920,7 @@ async function runScenario5SessionStart(monoDir) {
     const out = execFileSync(process.execPath, [SESSION_START], {
       input: JSON.stringify({ cwd: monoDir, hookEventName: "SessionStart" }),
       encoding: "utf8",
-      env: { ...process.env, AGY_FAST_AUTO_UPDATE: "off" },
+      env: { ...process.env, NEON_FAST_AUTO_UPDATE: "off", AGY_FAST_AUTO_UPDATE: "off" },
       timeout: 5000,
     });
     const ms = +(performance.now() - t0).toFixed(2);
@@ -929,7 +930,7 @@ async function runScenario5SessionStart(monoDir) {
       parsed?.injectSteps?.[0]?.systemMessage?.systemMessage ??
       parsed?.hookSpecificOutput?.additionalContext ??
       "";
-    assert.ok(ctx.includes("[agy-fast startup snapshot]"), "Missing startup snapshot header");
+    assert.ok(ctx.includes("[neon-fast startup snapshot]"), "Missing startup snapshot header");
     assert.ok(ctx.length <= 1600, `SessionStart snapshot too large: ${ctx.length} chars`);
     bytes = Buffer.byteLength(ctx, "utf8");
     chars = ctx.length;
@@ -1388,7 +1389,7 @@ async function runScenario12RealRepo(client, repoPath) {
   const ssOut = execFileSync(process.execPath, [SESSION_START], {
     input: JSON.stringify({ cwd: abs, hookEventName: "SessionStart" }),
     encoding: "utf8",
-    env: { ...process.env, AGY_FAST_AUTO_UPDATE: "off" },
+    env: { ...process.env, NEON_FAST_AUTO_UPDATE: "off", AGY_FAST_AUTO_UPDATE: "off" },
     timeout: 5000,
   });
   const ssMs = +(performance.now() - t0).toFixed(2);

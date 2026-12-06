@@ -40,7 +40,7 @@ export function isSpillEnabled(
   platform: NodeJS.Platform = process.platform,
 ): boolean {
   const raw = (
-    getEnvValue(env, "AGY_FAST_NEO_SPILL", platform) ??
+    getEnvValue(env, "NEON_FAST_SPILL", platform) ??
     getEnvValue(env, "AGY_FAST_SPILL", platform)
   )?.trim().toLowerCase();
   if (!raw) return true;
@@ -88,7 +88,7 @@ function resolveSpillPaths(
   platform: NodeJS.Platform = process.platform,
 ): ResolvedSpillPaths | null {
   const customCache = (
-    getEnvValue(env, "AGY_FAST_NEO_CACHE_DIR", platform) ??
+    getEnvValue(env, "NEON_FAST_CACHE_DIR", platform) ??
     getEnvValue(env, "AGY_FAST_CACHE_DIR", platform)
   )?.trim();
   if (customCache) {
@@ -103,7 +103,7 @@ function resolveSpillPaths(
     if (hasUnsafeControlChars(geminiHome)) return null;
     const base = path.resolve(geminiHome);
     const cacheParent = path.join(base, "cache");
-    const cacheDir = path.join(cacheParent, "agy-fast-neo");
+    const cacheDir = path.join(cacheParent, "neon-fast");
     const spillDir = path.join(cacheDir, "spills");
     return { cacheDir, spillDir, strictDirs: [base, cacheParent, cacheDir, spillDir] };
   }
@@ -112,7 +112,7 @@ function resolveSpillPaths(
   if (!home || hasUnsafeControlChars(home)) return null;
   const base = path.join(path.resolve(home), ".gemini");
   const cacheParent = path.join(base, "cache");
-  const cacheDir = path.join(cacheParent, "agy-fast-neo");
+  const cacheDir = path.join(cacheParent, "neon-fast");
   const spillDir = path.join(cacheDir, "spills");
   return { cacheDir, spillDir, strictDirs: [cacheParent, cacheDir, spillDir] };
 }

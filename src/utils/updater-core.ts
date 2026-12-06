@@ -15,9 +15,9 @@ export const UPDATER_RUNTIME_FILES = [
   "mcp_config.json",
   "hooks.json",
   "rules/AGENTS.md",
-  "skills/agy-fast-neo-handoff/SKILL.md",
-  "skills/agy-fast-neo-visual-verify/SKILL.md",
-  "skills/agy-fast-neo-swarm-cli/SKILL.md",
+  "skills/neon-fast-handoff/SKILL.md",
+  "skills/neon-fast-visual-verify/SKILL.md",
+  "skills/neon-fast-swarm-cli/SKILL.md",
   "assets/logo.svg",
   "dist/mcp-server.mjs",
   "dist/session-start.mjs",
@@ -215,10 +215,10 @@ export function getUpdaterPaths(
   pluginDir?: string,
 ): UpdaterPaths {
   const custom =
-    env.AGY_FAST_NEO_CACHE_DIR?.trim() || env.AGY_FAST_CACHE_DIR?.trim();
+    env.NEON_FAST_CACHE_DIR?.trim() || env.AGY_FAST_CACHE_DIR?.trim();
   const cacheDir = custom
     ? path.resolve(custom)
-    : path.join(getHomeDir(env), ".gemini", "cache", "agy-fast-neo");
+    : path.join(getHomeDir(env), ".gemini", "cache", "neon-fast");
   let stateDir = cacheDir;
   if (!custom && pluginDir && pluginDir.trim()) {
     const defaultGlobalPluginDir = path.join(
@@ -226,7 +226,7 @@ export function getUpdaterPaths(
       ".gemini",
       "config",
       "plugins",
-      "agy-fast-neo",
+      "neon-fast",
     );
     const canonPlugin = canonicalizePathForStateKey(pluginDir);
     const canonDefault = canonicalizePathForStateKey(defaultGlobalPluginDir);
@@ -420,13 +420,13 @@ function isChecksumsRequired(env: NodeJS.ProcessEnv = process.env): boolean {
   if (process.platform === "win32") {
     for (const [key, value] of Object.entries(env)) {
       const upper = key.toUpperCase();
-      if (upper === "AGY_FAST_NEO_REQUIRE_CHECKSUMS" || upper === "AGY_FAST_REQUIRE_CHECKSUMS") {
+      if (upper === "NEON_FAST_REQUIRE_CHECKSUMS" || upper === "AGY_FAST_REQUIRE_CHECKSUMS") {
         raw = value;
-        if (upper === "AGY_FAST_NEO_REQUIRE_CHECKSUMS") break;
+        if (upper === "NEON_FAST_REQUIRE_CHECKSUMS") break;
       }
     }
   } else {
-    raw = env.AGY_FAST_NEO_REQUIRE_CHECKSUMS ?? env.AGY_FAST_REQUIRE_CHECKSUMS;
+    raw = env.NEON_FAST_REQUIRE_CHECKSUMS ?? env.AGY_FAST_REQUIRE_CHECKSUMS;
   }
   const norm = (raw ?? "").trim().toLowerCase();
   return norm === "1" || norm === "true" || norm === "yes" || norm === "on";
@@ -573,7 +573,7 @@ async function fetchReleaseChecksumsAsset(opts: {
   }
   const ghHeaders = {
     Accept: "application/vnd.github+json",
-    "User-Agent": "agy-fast-neo-updater",
+    "User-Agent": "neon-fast-updater",
   };
   try {
     const relRes = await doFetch(
@@ -621,7 +621,7 @@ async function fetchReleaseChecksumsAsset(opts: {
       return { status: "error", reason: "SHA256SUMS.txt exceeds maximum allowed size" };
     }
     const dlRes = await doFetch(parsedUrl.toString(), {
-      headers: { "User-Agent": "agy-fast-neo-updater" },
+      headers: { "User-Agent": "neon-fast-updater" },
       signal: AbortSignal.timeout(opts.timeoutMs),
     });
     if (!dlRes.ok) {
@@ -814,13 +814,13 @@ export async function resolveUpdaterSettings(
 ): Promise<ResolvedUpdaterSettings> {
   const cfg = await readUpdaterConfig(env);
   const envMode = parseAutoUpdateMode(
-    env.AGY_FAST_NEO_AUTO_UPDATE ?? env.AGY_FAST_AUTO_UPDATE,
+    env.NEON_FAST_AUTO_UPDATE ?? env.AGY_FAST_AUTO_UPDATE,
   );
   const cfgMode = parseAutoUpdateMode(cfg.autoUpdate);
   const mode: AutoUpdateMode = envMode ?? cfgMode ?? "notify";
 
   const envHours = Number.parseFloat(
-    env.AGY_FAST_NEO_UPDATE_INTERVAL_HOURS ??
+    env.NEON_FAST_UPDATE_INTERVAL_HOURS ??
       env.AGY_FAST_UPDATE_INTERVAL_HOURS ??
       "",
   );
@@ -833,19 +833,19 @@ export async function resolveUpdaterSettings(
   const checkIntervalHours = Math.max(0.01, Math.min(24 * 30, rawHours));
 
   const envChan = parseUpdateChannel(
-    env.AGY_FAST_NEO_UPDATE_CHANNEL ?? env.AGY_FAST_UPDATE_CHANNEL,
+    env.NEON_FAST_UPDATE_CHANNEL ?? env.AGY_FAST_UPDATE_CHANNEL,
   );
   const cfgChan = parseUpdateChannel(cfg.channel);
   const channel: UpdateChannel = envChan ?? cfgChan ?? "release";
 
   const envToolLoading = parseToolLoadingMode(
-    env.AGY_FAST_NEO_TOOL_LOADING ?? env.AGY_FAST_TOOL_LOADING,
+    env.NEON_FAST_TOOL_LOADING ?? env.AGY_FAST_TOOL_LOADING,
   );
   const cfgToolLoading = parseToolLoadingMode(cfg.toolLoading);
   const toolLoading: ToolLoadingMode = envToolLoading ?? cfgToolLoading ?? "core";
 
   const repoUrl =
-    env.AGY_FAST_NEO_REPO?.trim() ||
+    env.NEON_FAST_REPO?.trim() ||
     env.AGY_FAST_REPO?.trim() ||
     cfg.repoUrl?.trim() ||
     DEFAULT_REPO_URL;
@@ -907,7 +907,7 @@ export async function consumeSnapshotUpdateNotice(
     await writeUpdateState({ notifiedAppliedVersion: currentVersion }, env, pluginDir).catch(
       () => {},
     );
-    return `[agy-fast-neo] Auto-updated v${state.lastAppliedFrom} -> v${currentVersion} (rules/hooks active now; reload Desktop/IDE window if MCP was already running).`;
+    return `[neon-fast] Auto-updated v${state.lastAppliedFrom} -> v${currentVersion} (rules/hooks active now; reload Desktop/IDE window if MCP was already running).`;
   }
 
   const installerPath = path.join(pluginDir, "scripts", "install.mjs");
@@ -936,9 +936,9 @@ export async function consumeSnapshotUpdateNotice(
     const reason = state.availableReason ? ` (${state.availableReason})` : "";
     const urlSuffix = state.availableReleaseUrl ? ` | ${state.availableReleaseUrl}` : "";
     if (isManualInstall) {
-      return `[agy-fast-neo] Update available: v${currentVersion} -> v${ver}${reason}. Pull & build in repo, or skip: node "${installerPath}" update --skip-version ${ver}${urlSuffix}`;
+      return `[neon-fast] Update available: v${currentVersion} -> v${ver}${reason}. Pull & build in repo, or skip: node "${installerPath}" update --skip-version ${ver}${urlSuffix}`;
     }
-    return `[agy-fast-neo] Update available: v${currentVersion} -> v${ver}${reason}. Run: node "${installerPath}" update --prompt (or --skip-version ${ver})${urlSuffix}`;
+    return `[neon-fast] Update available: v${currentVersion} -> v${ver}${reason}. Run: node "${installerPath}" update --prompt (or --skip-version ${ver})${urlSuffix}`;
   }
 
   // 3. Main-channel commit update available -> announce once per commit
@@ -958,9 +958,9 @@ export async function consumeSnapshotUpdateNotice(
     const reason = state.availableReason ? ` (${state.availableReason})` : "";
     const urlSuffix = state.availableReleaseUrl ? ` | ${state.availableReleaseUrl}` : "";
     if (isManualInstall) {
-      return `[agy-fast-neo] Update available on ${refLabel} (${shortSha})${reason}. Pull & build in repo.${urlSuffix}`;
+      return `[neon-fast] Update available on ${refLabel} (${shortSha})${reason}. Pull & build in repo.${urlSuffix}`;
     }
-    return `[agy-fast-neo] Update available on ${refLabel} (${shortSha})${reason}. Run: node "${installerPath}" update --prompt${urlSuffix}`;
+    return `[neon-fast] Update available on ${refLabel} (${shortSha})${reason}. Run: node "${installerPath}" update --prompt${urlSuffix}`;
   }
 
   return null;
@@ -986,7 +986,7 @@ export async function detectInstallKind(pluginDir: string): Promise<InstallKind>
 
   const norm = resolved.split(path.sep).join("/").toLowerCase();
   const isPluginInstallDir =
-    norm.endsWith("/plugins/agy-fast-neo") || norm.includes("/plugins/agy-fast-neo/");
+    norm.endsWith("/plugins/neon-fast") || norm.includes("/plugins/neon-fast/");
 
   const hasGit = await pathExists(path.join(resolved, ".git"));
   if (hasGit) {
@@ -998,7 +998,7 @@ export async function detectInstallKind(pluginDir: string): Promise<InstallKind>
     if (statusRes.error || statusRes.exitCode !== 0 || statusRes.stdout.trim() !== "") {
       return "git-dirty";
     }
-    // Only auto-update git clones inside a plugins/agy-fast-neo directory unless forced manually;
+    // Only auto-update git clones inside a plugins/neon-fast directory unless forced manually;
     // a standalone source repo outside plugins/ is treated as a developer workspace.
     if (!isPluginInstallDir) {
       return "dev-source";
@@ -1093,7 +1093,7 @@ export async function fetchLatestRemoteVersion(opts: {
   const slug = extractGithubSlug(safeRepoUrl);
   const ghHeaders = {
     Accept: "application/vnd.github+json",
-    "User-Agent": "agy-fast-neo-updater",
+    "User-Agent": "neon-fast-updater",
   };
   let gitUnavailableOrFailed = false;
 
@@ -1319,7 +1319,7 @@ export async function verifyStagedPlugin(stagingDir: string): Promise<{
   );
   if (
     !manifest ||
-    manifest.name !== "agy-fast-neo" ||
+    manifest.name !== "neon-fast" ||
     typeof manifest.version !== "string" ||
     !parseSemver(manifest.version)
   ) {
@@ -1329,7 +1329,7 @@ export async function verifyStagedPlugin(stagingDir: string): Promise<{
   // Live MCP handshake smoke test on staged bundle before replacing live files
   const mcpPath = path.join(stagingDir, "dist", "mcp-server.mjs");
   const cleanMcpEnv = { ...process.env };
-  delete cleanMcpEnv.AGY_FAST_NEO_TOOLS;
+  delete cleanMcpEnv.NEON_FAST_TOOLS;
   delete cleanMcpEnv.AGY_FAST_TOOLS;
   const smokeOk = await new Promise<boolean>((resolve) => {
     const child = spawn(process.execPath, [mcpPath], {
@@ -1622,7 +1622,7 @@ export async function runPluginUpdate(
         compareUrl,
         publishedAt: remote.publishedAt,
         installKind,
-        message: `agy-fast-neo v${currentVersion} is already up to date.`,
+        message: `neon-fast v${currentVersion} is already up to date.`,
       };
     }
 
@@ -1865,7 +1865,7 @@ export async function runPluginUpdate(
         checksumVerified,
         publishedAt: remote.publishedAt,
         installKind,
-        message: `agy-fast-neo v${currentVersion} is already up to date.`,
+        message: `neon-fast v${currentVersion} is already up to date.`,
       };
     }
 
@@ -1936,7 +1936,7 @@ export async function runPluginUpdate(
       checksumVerified,
       publishedAt: remote.publishedAt,
       installKind,
-      message: `Updated agy-fast-neo v${currentVersion} -> v${stagedCheck.version} (${installKind}${checksumVerified ? ", SHA-256 verified" : ""}).`,
+      message: `Updated neon-fast v${currentVersion} -> v${stagedCheck.version} (${installKind}${checksumVerified ? ", SHA-256 verified" : ""}).`,
     };
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err);

@@ -98,7 +98,7 @@ export function formatRuleLimitNotice(
   const sizeKb = (top.bytes / 1024).toFixed(1);
   const truncKb = (top.truncatedBytes / 1024).toFixed(1);
   const extra = oversized.length > 1 ? ` (+${oversized.length - 1} more)` : "";
-  return `[agy-fast rule-limit] ${top.relPath} is ${sizeKb}KB (>${limitBytes}B cap in Antigravity's ${limitBytes}B per-file rule cap; tail ~${truncKb}KB silently truncated${extra} — read tail via read_file if needed & advise splitting).`;
+  return `[neon-fast rule-limit] ${top.relPath} is ${sizeKb}KB (>${limitBytes}B cap in Antigravity's ${limitBytes}B per-file rule cap; tail ~${truncKb}KB silently truncated${extra} — read tail via read_file if needed & advise splitting).`;
 }
 
 export const ACTIVE_HANDOFF_MAX_BYTES = 512 * 1024;
@@ -197,7 +197,7 @@ export function formatHandoffNotice(
   } else {
     ageLabel = `${Math.floor(ageMinutes / (24 * 60))}d ago`;
   }
-  return `[agy-fast handoff] Active handoff: ${info.relPath} (${sizeLabel}, ${ageLabel}) — read via read_file if resuming this phase.`;
+  return `[neon-fast handoff] Active handoff: ${info.relPath} (${sizeLabel}, ${ageLabel}) — read via read_file if resuming this phase.`;
 }
 
 export interface SnapshotOptions {
@@ -1275,7 +1275,7 @@ export async function buildWorkspaceSnapshot(
     getProjectManifestSummary(workspaceDir, topRes, isHomeRoot, scanDeadline),
   ]);
 
-  const header = `[agy-fast startup snapshot] Workspace: ${workspaceDir}`;
+  const header = `[neon-fast startup snapshot] Workspace: ${workspaceDir}`;
   const sections = [header, gitSummary, projectSummary, treeSummary].filter(
     (s): s is string => Boolean(s),
   );

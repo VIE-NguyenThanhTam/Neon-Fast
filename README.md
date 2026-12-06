@@ -23,7 +23,7 @@ English · [Tiếng Việt](#cập-nhật-mới-ở-neon-fast-v100--tiếng-vi�
 
 <br />
 
-**`Neon Fast`** *(plugin ID: `agy-fast-neo`, `v1.0.0`)* is the Gemini 4 Neon-optimized edition of **`agy-fast`** — a zero-dependency, policy-compliant local [MCP](https://modelcontextprotocol.io/) plugin for **Google Antigravity** (CLI `agy`, Desktop 2.0, and IDE). It cuts agent wall-clock latency, billable token quota, and upload traffic by consolidating high-frequency searches, multi-language symbol outlines, atomic multi-file edits, and build/test checks into batched local calls—and injecting a sub-50 ms workspace snapshot once per session—without patching client binaries or bypassing Antigravity's built-in safety evaluations.
+**`Neon Fast`** *(plugin ID: `neon-fast`, `v1.0.0`)* is the Gemini 4 Neon-optimized edition of **`agy-fast`** — a zero-dependency, policy-compliant local [MCP](https://modelcontextprotocol.io/) plugin for **Google Antigravity** (CLI `agy`, Desktop 2.0, and IDE). It cuts agent wall-clock latency, billable token quota, and upload traffic by consolidating high-frequency searches, multi-language symbol outlines, atomic multi-file edits, and build/test checks into batched local calls—and injecting a sub-50 ms workspace snapshot once per session—without patching client binaries or bypassing Antigravity's built-in safety evaluations.
 
 | LLM Turns / 10 Actions | Est. Billable Quota | Tool-Return Upload | Spills & Client Intrusion |
 | :---: | :---: | :---: | :---: |
@@ -45,7 +45,7 @@ English · [Tiếng Việt](#cập-nhật-mới-ở-neon-fast-v100--tiếng-vi�
 
 ### Cập nhật mới ở Neon Fast (v1.0.0) — Tiếng Việt
 
-**`Neon Fast`** *(ID plugin `agy-fast-neo`, tách cache/spill, env `AGY_FAST_NEO_*` & binary riêng khỏi `agy-fast`)* là phiên bản tối ưu chuẩn cho **Orchestrator (`Gemini 4 Neon` + `Gemini 4 Hydrogen`, 4 mức thinking `Low`/`Medium`/`High`/`Extra`)** trên Antigravity App, giữ nguyên lõi gom batch `1/N`, trần `<=8.8 KB` + spill, `SessionStart` snapshot và tuân thủ bảo mật:
+**`Neon Fast`** *(ID plugin `neon-fast`, tách cache/spill, env `NEON_FAST_*` & binary riêng khỏi `agy-fast`)* là phiên bản tối ưu chuẩn cho **Orchestrator (`Gemini 4 Neon` + `Gemini 4 Hydrogen`, 4 mức thinking `Low`/`Medium`/`High`/`Extra`)** trên Antigravity App, giữ nguyên lõi gom batch `1/N`, trần `<=8.8 KB` + spill, `SessionStart` snapshot và tuân thủ bảo mật:
 
 | Khía cạnh | `agy-fast` cũ (`v0.3.4`) | `Neon Fast` (`v1.0.0`) | Lợi ích thực tế |
 | :--- | :--- | :--- | :--- |
@@ -61,7 +61,7 @@ English · [Tiếng Việt](#cập-nhật-mới-ở-neon-fast-v100--tiếng-vi�
 
 ### One-Command Install (Recommended)
 
-Installs runtime files to `~/.gemini/config/plugins/agy-fast-neo`, runs `agy plugin validate --strict` and `agy plugin enable agy-fast-neo` when `agy` is installed, and verifies both the MCP server and `SessionStart` hook live:
+Installs runtime files to `~/.gemini/config/plugins/neon-fast`, runs `agy plugin validate --strict` and `agy plugin enable neon-fast` when `agy` is installed, and verifies both the MCP server and `SessionStart` hook live:
 
 **macOS / Linux:**
 ```bash
@@ -75,13 +75,13 @@ irm https://raw.githubusercontent.com/VIE-NguyenThanhTam/Neon-Fast/main/install.
 
 **Any OS (via npm / `npx`, once published):**
 ```bash
-npx -y agy-fast-neo install
+npx -y neon-fast install
 ```
 
 > [!TIP]
-> **Activating in Desktop 2.0 / IDE:** Open **Customizations → Installed** in Antigravity, confirm `agy-fast-neo` is enabled, and start a **new session** to load the `SessionStart` hook, skills, and MCP tools.
+> **Activating in Desktop 2.0 / IDE:** Open **Customizations → Installed** in Antigravity, confirm `neon-fast` is enabled, and start a **new session** to load the `SessionStart` hook, skills, and MCP tools.
 >
-> **Launching `agy` CLI without approval prompts (optional):** To auto-approve `agy-fast-neo` MCP calls and tool permissions without prompting on every step, start the CLI with:
+> **Launching `agy` CLI without approval prompts (optional):** To auto-approve `neon-fast` MCP calls and tool permissions without prompting on every step, start the CLI with:
 >
 > ```bash
 > agy --dangerously-skip-permissions
@@ -93,20 +93,20 @@ npx -y agy-fast-neo install
 <summary>More installation options (standalone MCP via <code>npx</code>, local clone, direct git clone, <code>agy</code> CLI, per-repo team install, or ask Antigravity)</summary>
 
 #### Standalone Pure MCP Server (Any Standard MCP Host)
-`agy-fast-neo` is built Antigravity-first (full plugin with `SessionStart` hook, `rules/AGENTS.md`, bundled `skills/`, and auto-updater). Standard third-party MCP hosts can also mount the pure MCP stdio server directly via `npx` or a local clone (zero host-specific setup):
+`neon-fast` is built Antigravity-first (full plugin with `SessionStart` hook, `rules/AGENTS.md`, bundled `skills/`, and auto-updater). Standard third-party MCP hosts can also mount the pure MCP stdio server directly via `npx` or a local clone (zero host-specific setup):
 
 ```json
 {
   "mcpServers": {
-    "agy-fast-neo": {
+    "neon-fast": {
       "command": "npx",
-      "args": ["-y", "agy-fast-neo", "mcp"]
+      "args": ["-y", "neon-fast", "mcp"]
     }
   }
 }
 ```
 
-Optional flags: pass `"--tools", "batch_search,quick_outline,run_checks"` to expose a subset, `"--schema-compat=minimal"` for strict JSON Schema subset hosts, or run `npx -y agy-fast-neo mcp-config --rules` to print host-agnostic routing rules.
+Optional flags: pass `"--tools", "batch_search,quick_outline,run_checks"` to expose a subset, `"--schema-compat=minimal"` for strict JSON Schema subset hosts, or run `npx -y neon-fast mcp-config --rules` to print host-agnostic routing rules.
 
 #### Local Clone (Any OS)
 ```bash
@@ -120,31 +120,31 @@ Antigravity automatically discovers plugins placed in `~/.gemini/config/plugins/
 
 ```bash
 # macOS / Linux
-git clone https://github.com/VIE-NguyenThanhTam/Neon-Fast.git ~/.gemini/config/plugins/agy-fast-neo
+git clone https://github.com/VIE-NguyenThanhTam/Neon-Fast.git ~/.gemini/config/plugins/neon-fast
 ```
 
 ```powershell
 # Windows (PowerShell)
-git clone https://github.com/VIE-NguyenThanhTam/Neon-Fast.git "$env:USERPROFILE\.gemini\config\plugins\agy-fast-neo"
+git clone https://github.com/VIE-NguyenThanhTam/Neon-Fast.git "$env:USERPROFILE\.gemini\config\plugins\neon-fast"
 ```
 
 #### Native Antigravity CLI (`agy`)
 ```bash
-agy plugin install /path/to/agy-fast-neo
-agy plugin enable agy-fast-neo
+agy plugin install /path/to/neon-fast
+agy plugin enable neon-fast
 ```
 
 #### Per-Repository Installation (Team Sharing)
-Install only for a single repository (writes to `<repo>/.agents/plugins/agy-fast-neo`):
+Install only for a single repository (writes to `<repo>/.agents/plugins/neon-fast`):
 ```bash
 node scripts/install.mjs install --project /path/to/your-repo
 ```
-> Note: On Antigravity Desktop, a global `~/.gemini/config/plugins/agy-fast-neo` and a local `.agents/plugins/agy-fast-neo` share the same `agy-fast-neo_fast` MCP server name; disable the global copy in Customizations (or install the upgraded edition globally and reload) so the local MCP schemas and `core` loading mode take effect without conflict. Run `install.mjs doctor --project <repo>` to detect mismatches automatically.
+> Note: On Antigravity Desktop, a global `~/.gemini/config/plugins/neon-fast` and a local `.agents/plugins/neon-fast` share the same `neon-fast_fast` MCP server name; disable the global copy in Customizations (or install the upgraded edition globally and reload) so the local MCP schemas and `core` loading mode take effect without conflict. Run `install.mjs doctor --project <repo>` to detect mismatches automatically.
 
 #### Ask Antigravity Directly
 Paste this prompt into Antigravity:
 ```text
-Clone https://github.com/VIE-NguyenThanhTam/Neon-Fast.git to ~/.gemini/config/plugins/agy-fast-neo, run `node ~/.gemini/config/plugins/agy-fast-neo/scripts/install.mjs doctor`, and enable the agy-fast-neo plugin.
+Clone https://github.com/VIE-NguyenThanhTam/Neon-Fast.git to ~/.gemini/config/plugins/neon-fast, run `node ~/.gemini/config/plugins/neon-fast/scripts/install.mjs doctor`, and enable the neon-fast plugin.
 ```
 
 </details>
@@ -177,11 +177,11 @@ Empirical analysis of **55 real Antigravity sessions** (**8,446 LLM turns**, **1
 | Component | Path | Role |
 | :--- | :--- | :--- |
 | **Plugin Manifest** | [`plugin.json`](plugin.json) | Standard Antigravity manifest; passes `agy plugin validate --strict` |
-| **Local Stdio MCP Server** | [`mcp_config.json`](mcp_config.json) → [`dist/mcp-server.mjs`](dist/mcp-server.mjs) | Persistent local process exposing 4 core eager tools + 1 lazy tool (`read_slices`) by default under `agy-fast-neo_fast` |
+| **Local Stdio MCP Server** | [`mcp_config.json`](mcp_config.json) → [`dist/mcp-server.mjs`](dist/mcp-server.mjs) | Persistent local process exposing 4 core eager tools + 1 lazy tool (`read_slices`) by default under `neon-fast_fast` |
 | **Startup Snapshot Hook** | [`hooks.json`](hooks.json) → [`dist/session-start.mjs`](dist/session-start.mjs) | Runs once on `SessionStart` (`~35–50 ms`, `250 ms` scan circuit-breaker + OS/home-dir skip list), emitting a `≤1.5 KB` workspace snapshot (+ active `.agents/handoff.md` notice when present) |
-| **Context Guard Hook** | [`hooks.json`](hooks.json) → [`dist/pre-invocation.mjs`](dist/pre-invocation.mjs) | Planner-only `PreInvocation` hook firing one-shot `[agy-fast context]` alerts at `280K` / `410K` while silencing Orchestrator Executor & `-tiered` subagent turns |
+| **Context Guard Hook** | [`hooks.json`](hooks.json) → [`dist/pre-invocation.mjs`](dist/pre-invocation.mjs) | Planner-only `PreInvocation` hook firing one-shot `[neon-fast context]` alerts at `280K` / `410K` while silencing Orchestrator Executor & `-tiered` subagent turns |
 | **Routing & Hygiene Rules** | [`rules/AGENTS.md`](rules/AGENTS.md) | Lean 1-screen (`~2.6 KB`) judgment-based routing guide + Antigravity/Orchestrator gotchas (supports user-owned `rules/AGENTS.local.md` with `trigger: always_on` frontmatter, preserved across updates) |
-| **On-Demand Skills** | [`skills/`](skills/) | Progressive-disclosure workflows loaded only when needed (`agy-fast-neo-handoff`, `agy-fast-neo-visual-verify`, `agy-fast-neo-swarm-cli`) |
+| **On-Demand Skills** | [`skills/`](skills/) | Progressive-disclosure workflows loaded only when needed (`neon-fast-handoff`, `neon-fast-visual-verify`, `neon-fast-swarm-cli`) |
 | **Background Update Checker** | [`dist/updater.mjs`](dist/updater.mjs) | Detached 4 h release checker (**`notify`-only by default**; optional opt-in `auto` with staged MCP smoke verification) |
 | **Offline Benchmark CLI** | [`dist/benchmark.mjs`](dist/benchmark.mjs) | Local `transcript.jsonl` analyzer and before/after A/B comparator |
 
@@ -203,14 +203,14 @@ Across **10 days of sanitized real coding transcripts** (**14 baseline main sess
 **Production hardening highlights (`v0.2.x`):**
 - **0 disk spills** across 134 consecutive `v0.2.x` MCP calls — strict `≤8.8 KB` UTF-8 inline cap prevents Antigravity's `output.txt` spill-to-disk extra turns.
 - **+75% effective throughput (`35.1 → 61.5 tok/s`)** and **`>60s` stall turns reduced from `31.2% → 7.4%`** in a same-session before/after `v0.2.1` comparison (99 vs. 374 turns) once multimodal screenshots were isolated out of `>180k`-token main sessions (`0` screenshots loaded in main coding sessions post-upgrade).
-- **4 core tools eager + lazy/CLI schemas on demand** — 4 orthogonal tools load upfront on Turn 1, while lazy `read_slices` / CLI quick schemas live in [`skills/agy-fast-neo-swarm-cli/SKILL.md`](skills/agy-fast-neo-swarm-cli/SKILL.md) and MCP `instructions.md`.
+- **4 core tools eager + lazy/CLI schemas on demand** — 4 orthogonal tools load upfront on Turn 1, while lazy `read_slices` / CLI quick schemas live in [`skills/neon-fast-swarm-cli/SKILL.md`](skills/neon-fast-swarm-cli/SKILL.md) and MCP `instructions.md`.
 
 <details>
 <summary>Methodology, quota sensitivity &amp; fixed prompt overhead</summary>
 
 - **Logical action normalization:** One `batch_search` with 5 queries counts as 5 actions, one `apply_edits` touching 6 hunks + `verify` counts as 7 actions, and one built-in `read_file`/`edit_file`/`run_command` counts as 1 action—ensuring apples-to-apples comparison per unit of work rather than raw tool-call counts.
 - **Quota weighting sensitivity:** Standard weighting (`1.0×` uncached input, `0.1×` cache read, `5.0×` output) yields **-31.5%** on main sessions (**-36.5%** on `≥150k` sessions). Results hold under conservative cache discounts (`1 : 0.25 : 4` → **-25.8%**) and high-output weighting (`1 : 0.1 : 8` → **-29.4%**).
-- **Fixed prompt overhead:** `rules/AGENTS.md` (`~2.6 KB`) + 1-line `<skills>` index (`566 B` raw / `838 B` injected with paths) + 4 core eager MCP schemas (`4.06 KB` wire / `~3.3 KB` post-AGY) add **~2.4k tokens** measured by Antigravity before `SessionStart` snapshot (`~2.7–2.8k` tokens when snapshot is active; cached from turn 2 onward). Avoiding a single redundant turn (`~44k` eq tokens) or blind full-file read pays back this overhead **>15×**. *(Note: the 628-session corpus metrics above come from the upstream `agy-fast` core engine shared identically with `agy-fast-neo`.)*
+- **Fixed prompt overhead:** `rules/AGENTS.md` (`~2.6 KB`) + 1-line `<skills>` index (`566 B` raw / `838 B` injected with paths) + 4 core eager MCP schemas (`4.06 KB` wire / `~3.3 KB` post-AGY) add **~2.4k tokens** measured by Antigravity before `SessionStart` snapshot (`~2.7–2.8k` tokens when snapshot is active; cached from turn 2 onward). Avoiding a single redundant turn (`~44k` eq tokens) or blind full-file read pays back this overhead **>15×**. *(Note: the 628-session corpus metrics above come from the upstream `agy-fast` core engine shared identically with `neon-fast`.)*
 
 </details>
 
@@ -264,9 +264,9 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
 | Run ≥2 independent build, lint, test, or diagnostic commands | **`run_checks`** | Concurrent execution with head-tail folded error-focused output |
 
 > [!NOTE]
-> **Antigravity eager loading:** Antigravity is the first-class plugin target — `agy-fast-neo` ships its `hooks.json` hooks, `rules/AGENTS.md` rules, bundled `skills/`, installer, and zero-latency auto-updater for it. Under eager loading, the host injects a required `toolSummary` argument into every `mcp_agy-fast-neo_fast_*` call (see [`rules/AGENTS.md`](rules/AGENTS.md)); this injection is an Antigravity eager-loading behavior — it does not apply to lazy `call_mcp_tool` calls or standalone MCP hosts. Include it (a short summary of what the call does) or the first call fails with `missing property 'toolSummary'`.
+> **Antigravity eager loading:** Antigravity is the first-class plugin target — `neon-fast` ships its `hooks.json` hooks, `rules/AGENTS.md` rules, bundled `skills/`, installer, and zero-latency auto-updater for it. Under eager loading, the host injects a required `toolSummary` argument into every `mcp_neon-fast_fast_*` call (see [`rules/AGENTS.md`](rules/AGENTS.md)); this injection is an Antigravity eager-loading behavior — it does not apply to lazy `call_mcp_tool` calls or standalone MCP hosts. Include it (a short summary of what the call does) or the first call fails with `missing property 'toolSummary'`.
 >
-> **Standard MCP hosts (Codex, Claude Code, etc.):** mount the same server via `npx -y agy-fast-neo mcp` (or `node <plugin-dir>/scripts/install.mjs mcp`) and print host-agnostic routing rules with `npx -y agy-fast-neo mcp-config --rules` (or see the standalone MCP section of Quick Start) — no manual wiring of `dist/mcp-server.mjs` — optionally passing `--tools` (tool subset) and/or `--schema-compat=minimal` (strict JSON Schema subset hosts; runtime validation stays unchanged).
+> **Standard MCP hosts (Codex, Claude Code, etc.):** mount the same server via `npx -y neon-fast mcp` (or `node <plugin-dir>/scripts/install.mjs mcp`) and print host-agnostic routing rules with `npx -y neon-fast mcp-config --rules` (or see the standalone MCP section of Quick Start) — no manual wiring of `dist/mcp-server.mjs` — optionally passing `--tools` (tool subset) and/or `--schema-compat=minimal` (strict JSON Schema subset hosts; runtime validation stays unchanged).
 
 ### 1. `batch_search` — Concurrent Code, Path & Read-Only Git Search
 - **Up to 20 mixed queries per call:** `text`, `regex`, `glob`, `fuzzy`, and read-only `git` (`status`, `diff`, `log`, `show`, `branch`, `rev-parse`, `ls-files`, `blame`, `shortlog`, `describe`, `tag --list`, `remote -v`), including cross-repo lookups via per-query `path`.
@@ -275,7 +275,7 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
 
 ### 2. `apply_edits` — Atomic Multi-Hunk & Multi-File Edits + Verify
 - **Up to 50 files per call:** Validates every hunk and overlap in memory before touching disk (`0` files modified on error), or pass `bestEffort: true` on larger batches so valid files commit atomically per file while failed files return closest-line / drifted-line snippets for targeted retry.
-- **Faithful file handling & workspace boundary:** Enforces writes and `verify.cwd` inside workspace `cwd` by default (blocking `../`, out-of-workspace absolute paths, symlink escapes, and `.git` internals; opt out via `AGY_FAST_ALLOW_OUTSIDE_CWD=1`); preserves CRLF/mixed line endings, UTF-8 BOM, file permissions, and in-workspace symlinks; supports `startLine`/`endLine` (with automatic recovery for globally unique drifts `<=50` lines), `replaceAll`, `create`/`overwrite`, `dryRun`, and optional compact `+-2`-line `diff: true` output.
+- **Faithful file handling & workspace boundary:** Enforces writes and `verify.cwd` inside workspace `cwd` by default (blocking `../`, out-of-workspace absolute paths, symlink escapes, and `.git` internals; opt out via `NEON_FAST_ALLOW_OUTSIDE_CWD=1`); preserves CRLF/mixed line endings, UTF-8 BOM, file permissions, and in-workspace symlinks; supports `startLine`/`endLine` (with automatic recovery for globally unique drifts `<=50` lines), `replaceAll`, `create`/`overwrite`, `dryRun`, and optional compact `+-2`-line `diff: true` output.
 - **Inline `verify`:** Optionally runs a build/typecheck/test command right after writing, stripping noisy logs (e.g., Pino/Bunyan info JSON, Maven footers) so root causes stay within budget.
 
 ### 3. `quick_outline` — Flat Multi-Language Symbol Outlines
@@ -322,16 +322,16 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
 
 | Task | Command |
 | :--- | :--- |
-| **Health check** *(Node, `rg`, live MCP handshake, `SessionStart` latency, manifest validation, read-only local storage health)* | `node ~/.gemini/config/plugins/agy-fast-neo/scripts/install.mjs doctor` |
-| **Check for updates** *(read-only)* | `node ~/.gemini/config/plugins/agy-fast-neo/scripts/install.mjs update --check` |
-| **Update now** *(stages & runs MCP smoke test before swapping)* | `node ~/.gemini/config/plugins/agy-fast-neo/scripts/install.mjs update` |
-| **Interactive update / skip a version** *(`[y]es/[n]o/[s]kip`, or `none` to clear)* | `node ~/.gemini/config/plugins/agy-fast-neo/scripts/install.mjs update --prompt` *(or `update --skip-version <ver\|none>`)* |
-| **Configure auto-update** *(`auto` \| `notify` \| `off`)* | `node ~/.gemini/config/plugins/agy-fast-neo/scripts/install.mjs config --auto-update notify --interval 24` |
-| **Switch MCP tool loading / edits format** *(`--tool-loading core\|eager\|lazy`, `--edits-format auto\|array\|string`; preserved across updates)* | `node ~/.gemini/config/plugins/agy-fast-neo/scripts/install.mjs config --tool-loading lazy` *(or `config --edits-format array`)* |
-| **Direct CLI mode** *(for Swarm/workflow workers & non-MCP scripts)* | `node ~/.gemini/config/plugins/agy-fast-neo/dist/mcp-server.mjs --cli <search\|outline\|slice\|edit\|check>` |
-| **Standalone MCP stdio server** *(standard MCP hosts; forwards `--tools`, `--schema-compat=minimal`, `--cli`)* | `npx -y agy-fast-neo mcp` *(or `node ~/.gemini/config/plugins/agy-fast-neo/scripts/install.mjs mcp`)* |
-| **Generate MCP config / generic rules** *(`--host mcp-only\|json\|generic\|antigravity`, `--tools`, `--rules`)* | `npx -y agy-fast-neo mcp-config --rules` *(or `node .../scripts/install.mjs mcp-config`)* |
-| **Uninstall cleanly** | `node ~/.gemini/config/plugins/agy-fast-neo/scripts/install.mjs uninstall` |
+| **Health check** *(Node, `rg`, live MCP handshake, `SessionStart` latency, manifest validation, read-only local storage health)* | `node ~/.gemini/config/plugins/neon-fast/scripts/install.mjs doctor` |
+| **Check for updates** *(read-only)* | `node ~/.gemini/config/plugins/neon-fast/scripts/install.mjs update --check` |
+| **Update now** *(stages & runs MCP smoke test before swapping)* | `node ~/.gemini/config/plugins/neon-fast/scripts/install.mjs update` |
+| **Interactive update / skip a version** *(`[y]es/[n]o/[s]kip`, or `none` to clear)* | `node ~/.gemini/config/plugins/neon-fast/scripts/install.mjs update --prompt` *(or `update --skip-version <ver\|none>`)* |
+| **Configure auto-update** *(`auto` \| `notify` \| `off`)* | `node ~/.gemini/config/plugins/neon-fast/scripts/install.mjs config --auto-update notify --interval 24` |
+| **Switch MCP tool loading / edits format** *(`--tool-loading core\|eager\|lazy`, `--edits-format auto\|array\|string`; preserved across updates)* | `node ~/.gemini/config/plugins/neon-fast/scripts/install.mjs config --tool-loading lazy` *(or `config --edits-format array`)* |
+| **Direct CLI mode** *(for Swarm/workflow workers & non-MCP scripts)* | `node ~/.gemini/config/plugins/neon-fast/dist/mcp-server.mjs --cli <search\|outline\|slice\|edit\|check>` |
+| **Standalone MCP stdio server** *(standard MCP hosts; forwards `--tools`, `--schema-compat=minimal`, `--cli`)* | `npx -y neon-fast mcp` *(or `node ~/.gemini/config/plugins/neon-fast/scripts/install.mjs mcp`)* |
+| **Generate MCP config / generic rules** *(`--host mcp-only\|json\|generic\|antigravity`, `--tools`, `--rules`)* | `npx -y neon-fast mcp-config --rules` *(or `node .../scripts/install.mjs mcp-config`)* |
+| **Uninstall cleanly** | `node ~/.gemini/config/plugins/neon-fast/scripts/install.mjs uninstall` |
 
 > From a local repository clone, `./install.sh <command>` (macOS/Linux) and `.\install.ps1 <command>` (Windows) accept the same subcommands (`doctor`, `update`, `config`, `uninstall`).
 
@@ -339,32 +339,32 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
 
 - **0 ms session startup cost & no silent code replacement by default:** Every **4 hours**, `SessionStart` spawns a detached background checker (`dist/updater.mjs`) *after* emitting the workspace snapshot. By default (`notify` mode), it **only checks** GitHub release tags and displays a one-time notice in the next new session—it **never** silently overwrites local `dist/*.mjs` or `rules/AGENTS.md` unless you explicitly run `update` / `update --prompt` or opt in via `config --auto-update auto`.
 - **Verified before swap (when updating):** Peels annotated tags (`^{}`) to real commit SHAs, pins `knownTagCommits` to hard-refuse force re-tagged / hijacked releases (even under `--force`), clones with LF normalization into an isolated staging directory, verifies cloned `HEAD` fail-closed and GitHub Release `SHA256SUMS.txt` digests, runs a **live MCP smoke test**, and atomically replaces runtime files—automatically rejecting broken or tampered releases while preserving any user-created `rules/AGENTS.local.md` (add `---\ntrigger: always_on\n---` YAML frontmatter so Antigravity loads it; gitignored for `git clone` installs).
-- **Safe by design:** `--link` dev symlinks and dirty git repos are **never overwritten** even if `auto` is enabled. You can disable all update checks permanently via `config --auto-update off` or `AGY_FAST_AUTO_UPDATE=off`.
+- **Safe by design:** `--link` dev symlinks and dirty git repos are **never overwritten** even if `auto` is enabled. You can disable all update checks permanently via `config --auto-update off` or `NEON_FAST_AUTO_UPDATE=off`.
 
 <details>
 <summary>Environment variable overrides &amp; applying updates</summary>
 
 | Environment Variable | Values / Default | Purpose |
 | :--- | :--- | :--- |
-| `AGY_FAST_AUTO_UPDATE` | `notify` *(default)* \| `auto` \| `off` | Overrides saved update mode (`notify` checks & alerts only; `auto` opts in to background atomic updates; `off` disables checks) |
-| `AGY_FAST_REQUIRE_CHECKSUMS` | `0` *(default)* \| `1` | When `1`, `update` fails closed unless the target GitHub Release publishes a matching `SHA256SUMS.txt` asset (whenever `SHA256SUMS.txt` is present, checksums and commit pinning are always enforced) |
-| `AGY_FAST_UPDATE_INTERVAL_HOURS` | `4` *(default; `0.01..720`; CLI `--interval`: `1..720`)* | Background check interval in hours |
-| `AGY_FAST_UPDATE_CHANNEL` | `release` *(default)* \| `main` | Track stable semver release tags or `main` |
-| `AGY_FAST_REPO` | Git URL | Use a custom mirror or fork |
-| `AGY_FAST_TOOL_LOADING` | `core` *(default: 4 eager + `read_slices` lazy)* \| `eager` \| `lazy` | Overrides the MCP tool loading mode written to `mcp_config.json` during install/update (also `config --tool-loading`) |
-| `AGY_FAST_CACHE_DIR` | Directory path *(default: `~/.gemini/cache/agy-fast-neo`)* | Overrides the local cache directory for `config.json`, update state, lock files, and overflow `spills/` |
-| `AGY_FAST_SPILL` | `1` *(default)* \| `0` \| `off` | Enables/disables zero-dep spill-on-overflow saving full output of truncated `run_checks` / `apply_edits(verify)` / `batch_search` calls under `<cache>/spills/` (capped at 2 MiB/file, 20-file FIFO rotation) |
-| `AGY_FAST_ALLOW_OUTSIDE_CWD` | `0` *(default)* \| `1` | By default `apply_edits` blocks file writes and `verify.cwd` outside workspace `cwd` (including symlink escapes); set to `1` only if cross-workspace writes are intentional |
-| `AGY_FAST_EDITS_FORMAT` | `auto` *(default)* \| `array` \| `string` | Controls `apply_edits.edits` schema (`auto` uses token-saving native arrays on eager-capable CLI ≥1.5.8, Desktop 2.0, IDE, and third-party hosts, and switches to JSON array strings on pre-eager CLI 1.5.0–1.5.7; server always accepts both) |
-| `AGY_FAST_HOST` | e.g. `cli@1.5.14`, `ide@2.7.0`, `desktop@2.34.0` | Overrides auto-detected Antigravity host surface & version |
-| `AGY_FAST_TOOLS` | Comma-separated tool names *(default: all 5)* | Exposes only the specified MCP tool subset (also `--tools <list>`; e.g. `batch_search,quick_outline,read_slices` for read-only mode) |
-| `AGY_FAST_SCHEMA_COMPAT` | `standard` *(default)* \| `minimal` | Strips constraint/annotation keywords (`minimum`/`maximum`/`minItems`/`maxItems`/`additionalProperties`/`default`) from `tools/list` for strict JSON Schema subset hosts (also `--schema-compat=minimal`; runtime validation stays unchanged) |
-| `AGY_FAST_NEO_CONTEXT_GUARD` | `1` *(default)* \| `0` \| `off` | Enables/disables the Planner-only `PreInvocation` context watermark hook |
-| `AGY_FAST_NEO_CONTEXT_WINDOW` | `512000` *(default)* | Context window denominator used for `[agy-fast context]` percentage calculations |
-| `AGY_FAST_NEO_HANDOFF_WARN_TOKENS` | `280000` *(default)* | Tier-1 `[agy-fast context]` threshold (`~55%` of 512K) |
-| `AGY_FAST_NEO_HANDOFF_CRIT_TOKENS` | `410000` *(default)* | Tier-2 `[agy-fast context]` CRITICAL threshold (`~80%` of 512K) |
+| `NEON_FAST_AUTO_UPDATE` | `notify` *(default)* \| `auto` \| `off` | Overrides saved update mode (`notify` checks & alerts only; `auto` opts in to background atomic updates; `off` disables checks) |
+| `NEON_FAST_REQUIRE_CHECKSUMS` | `0` *(default)* \| `1` | When `1`, `update` fails closed unless the target GitHub Release publishes a matching `SHA256SUMS.txt` asset (whenever `SHA256SUMS.txt` is present, checksums and commit pinning are always enforced) |
+| `NEON_FAST_UPDATE_INTERVAL_HOURS` | `4` *(default; `0.01..720`; CLI `--interval`: `1..720`)* | Background check interval in hours |
+| `NEON_FAST_UPDATE_CHANNEL` | `release` *(default)* \| `main` | Track stable semver release tags or `main` |
+| `NEON_FAST_REPO` | Git URL | Use a custom mirror or fork |
+| `NEON_FAST_TOOL_LOADING` | `core` *(default: 4 eager + `read_slices` lazy)* \| `eager` \| `lazy` | Overrides the MCP tool loading mode written to `mcp_config.json` during install/update (also `config --tool-loading`) |
+| `NEON_FAST_CACHE_DIR` | Directory path *(default: `~/.gemini/cache/neon-fast`)* | Overrides the local cache directory for `config.json`, update state, lock files, and overflow `spills/` |
+| `NEON_FAST_SPILL` | `1` *(default)* \| `0` \| `off` | Enables/disables zero-dep spill-on-overflow saving full output of truncated `run_checks` / `apply_edits(verify)` / `batch_search` calls under `<cache>/spills/` (capped at 2 MiB/file, 20-file FIFO rotation) |
+| `NEON_FAST_ALLOW_OUTSIDE_CWD` | `0` *(default)* \| `1` | By default `apply_edits` blocks file writes and `verify.cwd` outside workspace `cwd` (including symlink escapes); set to `1` only if cross-workspace writes are intentional |
+| `NEON_FAST_EDITS_FORMAT` | `auto` *(default)* \| `array` \| `string` | Controls `apply_edits.edits` schema (`auto` uses token-saving native arrays on eager-capable CLI ≥1.5.8, Desktop 2.0, IDE, and third-party hosts, and switches to JSON array strings on pre-eager CLI 1.5.0–1.5.7; server always accepts both) |
+| `NEON_FAST_HOST` | e.g. `cli@1.5.14`, `ide@2.7.0`, `desktop@2.34.0` | Overrides auto-detected Antigravity host surface & version |
+| `NEON_FAST_TOOLS` | Comma-separated tool names *(default: all 5)* | Exposes only the specified MCP tool subset (also `--tools <list>`; e.g. `batch_search,quick_outline,read_slices` for read-only mode) |
+| `NEON_FAST_SCHEMA_COMPAT` | `standard` *(default)* \| `minimal` | Strips constraint/annotation keywords (`minimum`/`maximum`/`minItems`/`maxItems`/`additionalProperties`/`default`) from `tools/list` for strict JSON Schema subset hosts (also `--schema-compat=minimal`; runtime validation stays unchanged) |
+| `NEON_FAST_CONTEXT_GUARD` | `1` *(default)* \| `0` \| `off` | Enables/disables the Planner-only `PreInvocation` context watermark hook |
+| `NEON_FAST_CONTEXT_WINDOW` | `512000` *(default)* | Context window denominator used for `[neon-fast context]` percentage calculations |
+| `NEON_FAST_HANDOFF_WARN_TOKENS` | `280000` *(default)* | Tier-1 `[neon-fast context]` threshold (`~55%` of 512K) |
+| `NEON_FAST_HANDOFF_CRIT_TOKENS` | `410000` *(default)* | Tier-2 `[neon-fast context]` CRITICAL threshold (`~80%` of 512K) |
 
-> Note: Every `AGY_FAST_*` variable above also accepts an `AGY_FAST_NEO_*` prefix override (taking precedence when both are set).
+> Note: Every `NEON_FAST_*` variable above also accepts a legacy `AGY_FAST_*` fallback (with `NEON_FAST_*` taking precedence when both are set).
 
 **Applying updates:** Updated `rules/AGENTS.md` and `dist/session-start.mjs` take effect automatically on the next new session. In Antigravity Desktop 2.0 / IDE, reload or restart the window once to refresh the resident MCP server process.
 
@@ -373,9 +373,9 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
 ## Policy Compliance and Safety
 
 - **Official interfaces only:** Built exclusively on documented Antigravity extension APIs (`plugin.json`, `mcp_config.json`, `hooks.json`, `rules/AGENTS.md`).
-- **Workspace write boundary, `.git` guard & safe atomic commits:** `apply_edits` enforces writes and `verify.cwd` inside workspace `cwd` by default (blocking `../`, outside absolute paths, symlink/directory-symlink escapes, and `.git` internal metadata; opt out explicitly via `AGY_FAST_ALLOW_OUTSIDE_CWD=1`), serializes in-process commits, rejects stale pre-write edits or symlink swaps before touching disk, and `rules/AGENTS.md` prohibits calling write tools in read-only Plan Mode.
-- **Anti-tag-hijacking, `SHA256SUMS.txt` & SLSA build provenance (`v0.3.4+`):** Background update checks default to **`notify`-only** (`auto` is opt-in; `off` disables all network checks) and display target commit SHAs + GitHub compare diff URLs. Updates peel annotated tags (`^{}`) and pin `knownTagCommits` to hard-refuse force re-tagged / hijacked releases (even under `--force`), verify cloned `HEAD` fail-closed, and validate Release `SHA256SUMS.txt` digests via constant-time `timingSafeEqual` (with LF-enforced checkouts on Windows; strict opt-in via `AGY_FAST_REQUIRE_CHECKSUMS=1`). CI/Release workflows pin all GitHub Actions to 40-char commit SHAs and publish SLSA build provenance attestations (`actions/attest-build-provenance`).
-- **Least-privilege read-only & per-project isolation:** Restrict the MCP server to read-only tools anytime with `--tools batch_search,quick_outline,read_slices` (or `AGY_FAST_TOOLS`), or scope installation to a single repo via `--project`.
+- **Workspace write boundary, `.git` guard & safe atomic commits:** `apply_edits` enforces writes and `verify.cwd` inside workspace `cwd` by default (blocking `../`, outside absolute paths, symlink/directory-symlink escapes, and `.git` internal metadata; opt out explicitly via `NEON_FAST_ALLOW_OUTSIDE_CWD=1`), serializes in-process commits, rejects stale pre-write edits or symlink swaps before touching disk, and `rules/AGENTS.md` prohibits calling write tools in read-only Plan Mode.
+- **Anti-tag-hijacking, `SHA256SUMS.txt` & SLSA build provenance (`v0.3.4+`):** Background update checks default to **`notify`-only** (`auto` is opt-in; `off` disables all network checks) and display target commit SHAs + GitHub compare diff URLs. Updates peel annotated tags (`^{}`) and pin `knownTagCommits` to hard-refuse force re-tagged / hijacked releases (even under `--force`), verify cloned `HEAD` fail-closed, and validate Release `SHA256SUMS.txt` digests via constant-time `timingSafeEqual` (with LF-enforced checkouts on Windows; strict opt-in via `NEON_FAST_REQUIRE_CHECKSUMS=1`). CI/Release workflows pin all GitHub Actions to 40-char commit SHAs and publish SLSA build provenance attestations (`actions/attest-build-provenance`).
+- **Least-privilege read-only & per-project isolation:** Restrict the MCP server to read-only tools anytime with `--tools batch_search,quick_outline,read_slices` (or `NEON_FAST_TOOLS`), or scope installation to a single repo via `--project`.
 - **No safety or binary tampering:** Does not patch client binaries, alter authentication, or bypass Antigravity's built-in safety evaluations.
 - **Zero per-tool blocking hooks & fail-open lifecycle hooks:** Registers no `PreToolUse`, `PostToolUse`, `PostInvocation`, or `Stop` hooks; `SessionStart` and the read-only Planner-only `PreInvocation` context guard never block tool calls, always return `{}` on `Hydrogen` executor turns, and exit cleanly with `{}` on unreadable paths or malformed stdin.
 - **Local-first, zero runtime deps & 2-minute independent audit:** All 5 MCP tools and the benchmark CLI run 100% locally with zero code or transcript uploads and zero runtime `dependencies`; shipped `dist/*.mjs` bundles are unminified ESM reproducible byte-for-byte from `src/`. See [`SECURITY.md`](SECURITY.md) for the 2-minute verification guide (`npm run build && git diff --exit-code -- dist/`, `SHA256SUMS.txt`, and `gh attestation verify`).
@@ -389,7 +389,7 @@ node dist/benchmark.mjs compare --before ./run-before/transcript.jsonl --after .
 ### Known trade-offs & security boundaries — who should use (or customize) `agy-fast`?
 `agy-fast` is designed for **multi-file coding sessions** and intentionally makes explicit engineering trade-offs:
 - **Always-on prompt overhead (`~6.7 KB` post-AGY / `~2.4k` tokens):** `rules/AGENTS.md` (`~2.6 KB`) + 1-line `<skills>` index (`~0.6 KB` raw / `838 B` injected) + 4 core eager MCP schemas (`4.1 KB` wire / `~3.3 KB` post-AGY) stay in system context. If you use Antigravity mainly for casual Q&A or writing rather than coding, install **per-project** (`--project /path/to/repo`) instead of globally, or switch to `--tool-loading lazy` / `--tools` subset.
-- **Read-only least-privilege option:** Don't want an MCP server that writes files or runs shell commands? Expose only read-only tools with `--tools batch_search,quick_outline,read_slices` (via `AGY_FAST_TOOLS` or `mcp-config --tools`).
+- **Read-only least-privilege option:** Don't want an MCP server that writes files or runs shell commands? Expose only read-only tools with `--tools batch_search,quick_outline,read_slices` (via `NEON_FAST_TOOLS` or `mcp-config --tools`).
 - **Heuristic outlines vs. AST/LSP & log folding:** `quick_outline` is a fast 0-dep regex/lexical index (not a full AST/LSP—pair with `read_file` for complex macros/coupling); when `run_checks`/`verify`/`batch_search` exceeds the `8.8 KB` inline cap, full untruncated output is automatically saved to `<cache>/spills/` (`Full output saved:`) so mid-log errors are never lost.
 - **No silent auto-updates:** Updates default to `notify`-only; nothing remote replaces local code unless you run `update` or explicitly opt in with `config --auto-update auto`.
 
@@ -404,11 +404,11 @@ No — it complements them in a hybrid workflow. Built-in `read_file` is locally
 - **Cuts serial safety reviews to `1/N` (Desktop `v2.35–v2.36` / CLI `v1.5.x`)**: Antigravity runs a 3-tier safety pipeline (`agy_tool_safety` local microsecond allowlist → `sir_flash_lite` cloud review `~1.1–1.5 s` → `severe_internal_risks_agy` deep review `~5–6 s` on flagged high-risk actions). Built-in `read_file` hits the local allowlist (`0` cloud calls), whereas **both** first-party mutating tools (`edit_file`, `write_file`, `webview_browser`, `invoke_subagent`) and MCP tools report `unsupported_tool` at Tier 1 and are fully understood and reviewed at Tier 2 (`sir_flash_lite`). Merging N edits/checks into one `apply_edits` or `run_checks` call cuts latency, cloud review count, and Tier-3 escalation exposure to `1/N`. See [`docs/SAFETY_MONITOR_ANALYSIS.md`](docs/SAFETY_MONITOR_ANALYSIS.md) for the sanitized empirical audit.
 - **Small vs. multi-file tasks**: On tiny 1–2 file tasks (5–6 tool calls), the rules intentionally stay on zero-check `read_file` and single native tools so gains come from the `SessionStart` snapshot and parallel reads; MCP batching activates automatically on multi-file, multi-query, or multi-hunk sessions.
 
-### Note for frontend & UI developers: does `agy-fast-neo` stop the main agent from viewing screenshots or design specs?
-No — `agy-fast-neo` embraces **direct `Neon` visual verification and 2-phase handoffs** ([`skills/agy-fast-neo-visual-verify/SKILL.md`](skills/agy-fast-neo-visual-verify/SKILL.md) + [`skills/agy-fast-neo-handoff/SKILL.md`](skills/agy-fast-neo-handoff/SKILL.md)):
+### Note for frontend & UI developers: does `neon-fast` stop the main agent from viewing screenshots or design specs?
+No — `neon-fast` embraces **direct `Neon` visual verification and 2-phase handoffs** ([`skills/neon-fast-visual-verify/SKILL.md`](skills/neon-fast-visual-verify/SKILL.md) + [`skills/neon-fast-handoff/SKILL.md`](skills/neon-fast-handoff/SKILL.md)):
 - **Reference specs & rendered output verification:** Inspect design screenshots, short clips, and your own rendered PNG/MP4 outputs directly with `Neon` via `read_file` in `<150k` sessions / dedicated UI phases before finishing. Keep image reads in separate turns from slow `run_checks` builds so turns stay under the `60 s` prompt cache TTL, and never delegate pixel/UI parity audits to `invoke_subagent` from Execution or with `Model: "pro"` (which runs on `Hydrogen` / `Hydrogen-tiered`).
 - **2-phase Orchestrator audit & `>=150k` transitions:** After building and capturing PNG/MP4 outputs in Phase 1, write `.agents/handoff.md` with exact media paths (or use App `Fork`) so **Turn 1 (`Neon` Plan Mode at `~25K`)** audits every rendered frame cleanly with full `Neon` vision—or use `/swarm` with `@verifier` pinned to `Gemini 4 Neon`.
-- **Custom override for design-heavy workflows:** Add any personal rules in `<plugin-dir>/rules/AGENTS.local.md` (gitignored and preserved automatically across `agy-fast-neo` updates):
+- **Custom override for design-heavy workflows:** Add any personal rules in `<plugin-dir>/rules/AGENTS.local.md` (gitignored and preserved automatically across `neon-fast` updates):
 
 ```markdown
 ---
@@ -423,8 +423,8 @@ Always allow direct image reads in the main session for UI/design review, even p
 ### Does `agy-fast` send any code or transcript data to external servers?
 No. All MCP tools, the `SessionStart` snapshot hook, and the transcript benchmark CLI operate 100% locally. The only optional network request is the notify-only background update checker checking public GitHub release tags once every 4 hours (never modifying local files unless you run `update` or opt in via `config --auto-update auto`), which can be disabled completely via `config --auto-update off` or `AGY_FAST_AUTO_UPDATE=off`.
 
-### How do I verify the speedup or uninstall `agy-fast-neo` cleanly?
-Run `node dist/benchmark.mjs analyze --local --split-usage` to benchmark your own local transcripts completely offline. To remove `agy-fast-neo` at any time, run `node ~/.gemini/config/plugins/agy-fast-neo/scripts/install.mjs uninstall`.
+### How do I verify the speedup or uninstall `neon-fast` cleanly?
+Run `node dist/benchmark.mjs analyze --local --split-usage` to benchmark your own local transcripts completely offline. To remove `neon-fast` at any time, run `node ~/.gemini/config/plugins/neon-fast/scripts/install.mjs uninstall`.
 
 ## Development
 
@@ -439,6 +439,6 @@ npm run validate    # Run `agy plugin validate --strict .`
 
 ## Upstream Attribution & License
 
-`Neon Fast` (`agy-fast-neo`) is an independent, Gemini 4 Neon & Orchestrator-optimized edition maintained at [`VIE-NguyenThanhTam/Neon-Fast`](https://github.com/VIE-NguyenThanhTam/Neon-Fast), built on the MIT-licensed [`INK-Q/agy-fast`](https://github.com/INK-Q/agy-fast) core engine created by `inkwhite` and its contributors.
+`Neon Fast` (`neon-fast`) is an independent, Gemini 4 Neon & Orchestrator-optimized edition maintained at [`VIE-NguyenThanhTam/Neon-Fast`](https://github.com/VIE-NguyenThanhTam/Neon-Fast), built on the MIT-licensed [`INK-Q/agy-fast`](https://github.com/INK-Q/agy-fast) core engine created by `inkwhite` and its contributors.
 
 Licensed under the [MIT License](LICENSE).

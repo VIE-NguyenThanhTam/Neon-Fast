@@ -210,7 +210,7 @@ describe("MCP Stdio Server end-to-end", () => {
       instructions?: string;
     };
     assert.equal(init.protocolVersion, "2025-03-26");
-    assert.equal(init.serverInfo.name, "agy-fast-neo");
+    assert.equal(init.serverInfo.name, "neon-fast");
     assert.ok(typeof init.instructions === "string" && init.instructions.length > 0);
     assert.match(init.instructions, /read_slices/);
     assert.match(init.instructions, /cwd/);
@@ -477,7 +477,7 @@ describe("MCP Stdio Server end-to-end", () => {
       },
       {
         jsonrpc: "2.0",
-        id: "agy-fast-roots-1",
+        id: "neon-fast-roots-1",
         result: { roots: [{ uri: pathToFileURL(tmpDir).href }] },
       },
     ];
@@ -488,7 +488,7 @@ describe("MCP Stdio Server end-to-end", () => {
     const lines = res.stdout.trim().split("\n").map((l) => JSON.parse(l));
     assert.deepEqual(
       lines.find((l) => l.method === "roots/list"),
-      { jsonrpc: "2.0", id: "agy-fast-roots-1", method: "roots/list" },
+      { jsonrpc: "2.0", id: "neon-fast-roots-1", method: "roots/list" },
     );
     const call = lines.find((l) => l.id === 2);
     assert.equal(call.result.isError, false);
@@ -558,7 +558,7 @@ describe("MCP Stdio Server end-to-end", () => {
         },
         {
           jsonrpc: "2.0",
-          id: "agy-fast-roots-1",
+          id: "neon-fast-roots-1",
           result: { roots: [{ uri: "file:///nonexistent-agy-fast-root-xyz" }, { uri: pathToFileURL(tmpDir).href }] },
         },
         {
@@ -609,12 +609,12 @@ describe("MCP Stdio Server end-to-end", () => {
           // Newer roots-2 arrives first, stale roots-1 arrives later (must not revert root or emit -32600)
           {
             jsonrpc: "2.0",
-            id: "agy-fast-roots-2",
+            id: "neon-fast-roots-2",
             result: { roots: [{ uri: pathToFileURL(otherRoot).href }] },
           },
           {
             jsonrpc: "2.0",
-            id: "agy-fast-roots-1",
+            id: "neon-fast-roots-1",
             result: { roots: [{ uri: pathToFileURL(tmpDir).href }] },
           },
         ].map((m) => `${JSON.stringify(m)}\n`),
@@ -645,7 +645,7 @@ describe("MCP Stdio Server end-to-end", () => {
           },
           {
             jsonrpc: "2.0",
-            id: "agy-fast-roots-1",
+            id: "neon-fast-roots-1",
             result: { roots: [null, { uri: "file:not a valid url" }, { uri: "file:///nonexistent-agy-fast-99999" }] },
           },
           { jsonrpc: "2.0", method: "notifications/roots/list_changed" },
@@ -686,7 +686,7 @@ describe("MCP Stdio Server end-to-end", () => {
         }) + "\n",
         JSON.stringify({
           jsonrpc: "2.0",
-          id: "agy-fast-roots-1",
+          id: "neon-fast-roots-1",
           error: null,
           result: { roots: [{ uri: pathToFileURL(tmpDir).href.replace(/^file:/, "FILE:") }] },
         }) + "\n",
@@ -993,7 +993,7 @@ describe("MCP Stdio Server end-to-end", () => {
 
   it("refuses to silently fall back to PLUGIN_ROOT when cwd is omitted or relative without MCP roots/list (Issue #22)", async () => {
     const fakeRoot = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-hub-cwd-"));
-    const fakePluginDir = path.join(fakeRoot, ".gemini", "config", "plugins", "agy-fast");
+    const fakePluginDir = path.join(fakeRoot, ".gemini", "config", "plugins", "neon-fast");
     const realWorkspace = path.join(fakeRoot, "real-workspace");
     try {
       await fs.mkdir(path.join(fakePluginDir, "dist"), { recursive: true });
@@ -1075,7 +1075,7 @@ describe("MCP Stdio Server end-to-end", () => {
           },
           { jsonrpc: "2.0", method: "notifications/initialized" },
           { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "quick_outline", arguments: { paths: ["app.ts"] } } },
-          { jsonrpc: "2.0", id: "agy-fast-roots-1", result: { roots: [{ uri: pathToFileURL(realWorkspace).href }] } },
+          { jsonrpc: "2.0", id: "neon-fast-roots-1", result: { roots: [{ uri: pathToFileURL(realWorkspace).href }] } },
         ],
         { PLUGIN_ROOT: fakePluginDir },
       );
@@ -1096,7 +1096,7 @@ describe("MCP Stdio Server end-to-end", () => {
           },
           { jsonrpc: "2.0", method: "notifications/initialized" },
           { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "batch_search", arguments: { queries: [{ type: "glob", pattern: "**/*" }] } } },
-          { jsonrpc: "2.0", id: "agy-fast-roots-1", result: { roots: [] } },
+          { jsonrpc: "2.0", id: "neon-fast-roots-1", result: { roots: [] } },
         ],
         { PLUGIN_ROOT: fakePluginDir },
       );
@@ -1309,7 +1309,7 @@ describe("MCP Stdio Server end-to-end", () => {
         },
         { jsonrpc: "2.0", method: "notifications/initialized" },
         { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "quick_outline", arguments: { paths: ["app.ts"] } } },
-        { jsonrpc: "2.0", id: "agy-fast-roots-1", result: { roots: [{ uri: pathToFileURL(project).href }] } },
+        { jsonrpc: "2.0", id: "neon-fast-roots-1", result: { roots: [{ uri: pathToFileURL(project).href }] } },
       ]);
       assert.equal(rootsRes.code, 0);
       assert.equal(rootsRes.stderr, "");
@@ -1612,8 +1612,8 @@ describe("MCP Stdio Server end-to-end", () => {
       0,
       "agy-fast must keep zero runtime dependencies",
     );
-    assert.equal(pkg.bin?.["agy-fast-neo"], "./scripts/install.mjs");
-    assert.equal(pkg.bin?.["agy-fast-neo-mcp"], "./dist/mcp-server.mjs");
+    assert.equal(pkg.bin?.["neon-fast"], "./scripts/install.mjs");
+    assert.equal(pkg.bin?.["neon-fast-mcp"], "./dist/mcp-server.mjs");
     assert.ok(Array.isArray(pkg.files) && pkg.files.includes("dist/*.mjs"));
     assert.ok(Array.isArray(pkg.files) && pkg.files.includes("scripts/install.mjs"));
 

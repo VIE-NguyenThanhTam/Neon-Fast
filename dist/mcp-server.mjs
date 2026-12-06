@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// agy-fast-neo MCP Stdio Server (bundled zero-dependency ESM)
+// neon-fast MCP Stdio Server (bundled zero-dependency ESM)
 
 
 // src/cli-runner.ts
@@ -2518,7 +2518,7 @@ function getEnvValue(env, key, platform = process.platform) {
   return void 0;
 }
 function isSpillEnabled(env = process.env, platform = process.platform) {
-  const raw = (getEnvValue(env, "AGY_FAST_NEO_SPILL", platform) ?? getEnvValue(env, "AGY_FAST_SPILL", platform))?.trim().toLowerCase();
+  const raw = (getEnvValue(env, "NEON_FAST_SPILL", platform) ?? getEnvValue(env, "AGY_FAST_SPILL", platform))?.trim().toLowerCase();
   if (!raw) return true;
   return !DISABLED_VALUES.has(raw);
 }
@@ -2547,7 +2547,7 @@ function hasUnsafeControlChars(p) {
   return p.includes("\n") || p.includes("\r") || p.includes("\0");
 }
 function resolveSpillPaths(env = process.env, platform = process.platform) {
-  const customCache = (getEnvValue(env, "AGY_FAST_NEO_CACHE_DIR", platform) ?? getEnvValue(env, "AGY_FAST_CACHE_DIR", platform))?.trim();
+  const customCache = (getEnvValue(env, "NEON_FAST_CACHE_DIR", platform) ?? getEnvValue(env, "AGY_FAST_CACHE_DIR", platform))?.trim();
   if (customCache) {
     if (hasUnsafeControlChars(customCache)) return null;
     const cacheDir2 = path3.resolve(customCache);
@@ -2559,7 +2559,7 @@ function resolveSpillPaths(env = process.env, platform = process.platform) {
     if (hasUnsafeControlChars(geminiHome)) return null;
     const base2 = path3.resolve(geminiHome);
     const cacheParent2 = path3.join(base2, "cache");
-    const cacheDir2 = path3.join(cacheParent2, "agy-fast-neo");
+    const cacheDir2 = path3.join(cacheParent2, "neon-fast");
     const spillDir2 = path3.join(cacheDir2, "spills");
     return { cacheDir: cacheDir2, spillDir: spillDir2, strictDirs: [base2, cacheParent2, cacheDir2, spillDir2] };
   }
@@ -2567,7 +2567,7 @@ function resolveSpillPaths(env = process.env, platform = process.platform) {
   if (!home || hasUnsafeControlChars(home)) return null;
   const base = path3.join(path3.resolve(home), ".gemini");
   const cacheParent = path3.join(base, "cache");
-  const cacheDir = path3.join(cacheParent, "agy-fast-neo");
+  const cacheDir = path3.join(cacheParent, "neon-fast");
   const spillDir = path3.join(cacheDir, "spills");
   return { cacheDir, spillDir, strictDirs: [cacheParent, cacheDir, spillDir] };
 }
@@ -3718,13 +3718,13 @@ function isOutsideCwdWriteAllowed(env = process.env) {
   if (process.platform === "win32") {
     for (const [key, value] of Object.entries(env)) {
       const upper = key.toUpperCase();
-      if (upper === "AGY_FAST_NEO_ALLOW_OUTSIDE_CWD" || upper === "AGY_FAST_ALLOW_OUTSIDE_CWD") {
+      if (upper === "NEON_FAST_ALLOW_OUTSIDE_CWD" || upper === "AGY_FAST_ALLOW_OUTSIDE_CWD") {
         raw = value;
-        if (upper === "AGY_FAST_NEO_ALLOW_OUTSIDE_CWD") break;
+        if (upper === "NEON_FAST_ALLOW_OUTSIDE_CWD") break;
       }
     }
   } else {
-    raw = env.AGY_FAST_NEO_ALLOW_OUTSIDE_CWD ?? env.AGY_FAST_ALLOW_OUTSIDE_CWD;
+    raw = env.NEON_FAST_ALLOW_OUTSIDE_CWD ?? env.AGY_FAST_ALLOW_OUTSIDE_CWD;
   }
   const norm = (raw ?? "").trim().toLowerCase();
   return norm === "1" || norm === "true" || norm === "yes" || norm === "on";
@@ -4620,7 +4620,7 @@ async function runApplyEdits(input) {
     if (!allowOutsideCwd && (!isPathWithinDir(resolvedVerifyCwd, baseCwd) || !isPathWithinDir(canonicalVerifyCwd, canonicalBaseCwd))) {
       return {
         text: `Validation failed (0 files modified):
-- 'verify.cwd' escapes workspace cwd (${baseCwd}): ${validatedVerify.cwd}. Pass the target project's 'cwd' explicitly, or set AGY_FAST_ALLOW_OUTSIDE_CWD=1 if cross-workspace execution is intentional.`,
+- 'verify.cwd' escapes workspace cwd (${baseCwd}): ${validatedVerify.cwd}. Pass the target project's 'cwd' explicitly, or set NEON_FAST_ALLOW_OUTSIDE_CWD=1 if cross-workspace execution is intentional.`,
         isError: true
       };
     }
@@ -4665,7 +4665,7 @@ async function runApplyEdits(input) {
     }
     if (!allowOutsideCwd && (!isPathWithinDir(absPath, baseCwd) || !isPathWithinDir(writeTargetPath, canonicalBaseCwd))) {
       errors.push(
-        `${relPath}: refusing to write outside workspace cwd (${baseCwd}). Pass the target project's 'cwd' explicitly, or set AGY_FAST_ALLOW_OUTSIDE_CWD=1 if cross-workspace writes are intentional`
+        `${relPath}: refusing to write outside workspace cwd (${baseCwd}). Pass the target project's 'cwd' explicitly, or set NEON_FAST_ALLOW_OUTSIDE_CWD=1 if cross-workspace writes are intentional`
       );
       continue;
     }
@@ -11208,7 +11208,7 @@ function resolveCliToolAlias(name) {
 }
 function formatCliUsage() {
   return [
-    "agy-fast-neo direct CLI mode (for Swarm workers, scripts, and non-MCP environments)",
+    "neon-fast direct CLI mode (for Swarm workers, scripts, and non-MCP environments)",
     "",
     "Usage:",
     "  node <plugin>/dist/mcp-server.mjs --cli <command> [options] [args...]",
@@ -12076,7 +12076,7 @@ var McpStdioServer = class {
     }
     this.rootsRequestCount += 1;
     const seq = this.rootsRequestCount;
-    const id = `agy-fast-roots-${seq}`;
+    const id = `neon-fast-roots-${seq}`;
     const timer = setTimeout(() => {
       if (this.pendingRoots.delete(id)) {
         this.pruneKnownRootsIds();
@@ -12619,10 +12619,10 @@ var HOST_COMPAT_RULES = [
     surface: "cli",
     minVersion: "1.5.0",
     // Antigravity CLI >= 1.5.8 supports `"eager": true` in mcp_config.json,
-    // which registers typed native mcp_agy-fast-neo_fast_* tools and bypasses
+    // which registers typed native mcp_neon-fast_fast_* tools and bypasses
     // lazy call_mcp_tool altogether (keeping token-saving native array edits).
     // Pre-eager CLI 1.5.0-1.5.7 keeps the JSON-string workaround automatically;
-    // any lazy/custom setup can still opt in via AGY_FAST_EDITS_FORMAT=string.
+    // any lazy/custom setup can still opt in via NEON_FAST_EDITS_FORMAT=string.
     maxVersionExclusive: "1.5.8",
     editsFormat: "string",
     reason: "Pre-eager Antigravity CLI 1.5.0-1.5.7 loads tools lazily via call_mcp_tool where long native edits arrays can drop to []; JSON array string avoids payload loss"
@@ -12708,7 +12708,7 @@ function isExplicitThirdPartyClient(rawName) {
 function parseSurfaceFromClientName(rawName) {
   if (typeof rawName !== "string") return null;
   const s = rawName.trim().toLowerCase();
-  if (!s || s.startsWith("agy-fast")) return null;
+  if (!s || s.startsWith("neon-fast") || s.startsWith("agy-fast")) return null;
   if (/^(?:google[-_\s]?)?antigravity[-_\s]?cli$/.test(s) || /^agy(?:[-_\s]?cli)?$/.test(s)) {
     return "cli";
   }
@@ -12766,7 +12766,7 @@ function detectHostIdentity(signals = {}) {
   const rawClientName = typeof signals.clientInfo?.name === "string" && signals.clientInfo.name.trim() ? signals.clientInfo.name.trim() : void 0;
   const rawClientVersion = typeof signals.clientInfo?.version === "string" && signals.clientInfo.version.trim() ? signals.clientInfo.version.trim() : void 0;
   const modelName = typeof signals.modelName === "string" && signals.modelName.trim() ? signals.modelName.trim() : void 0;
-  const override = parseHostOverride(env.AGY_FAST_NEO_HOST || env.AGY_FAST_HOST);
+  const override = parseHostOverride(env.NEON_FAST_HOST || env.AGY_FAST_HOST);
   if (override) {
     return {
       surface: override.surface,
@@ -12852,7 +12852,7 @@ function resolveHostCompat(signals = {}, rules = HOST_COMPAT_RULES) {
     if (rule.inlineMaxBytes !== void 0) inlineMaxBytes = rule.inlineMaxBytes;
     if (rule.reason) reasons.push(rule.reason);
   }
-  const envModeRaw = env.AGY_FAST_NEO_EDITS_FORMAT || env.AGY_FAST_EDITS_FORMAT;
+  const envModeRaw = env.NEON_FAST_EDITS_FORMAT || env.AGY_FAST_EDITS_FORMAT;
   const envMode = parseEditsFormatMode(envModeRaw);
   const cfgMode = parseEditsFormatMode(signals.configEditsFormat);
   let editsFormat = "array";
@@ -12861,11 +12861,11 @@ function resolveHostCompat(signals = {}, rules = HOST_COMPAT_RULES) {
   if (envMode === "array" || envMode === "string") {
     editsFormat = envMode;
     editsFormatSource = "env-override";
-    reason = `Forced by ${env.AGY_FAST_NEO_EDITS_FORMAT ? "AGY_FAST_NEO_EDITS_FORMAT" : "AGY_FAST_EDITS_FORMAT"}=${envMode}`;
+    reason = `Forced by ${env.NEON_FAST_EDITS_FORMAT ? "NEON_FAST_EDITS_FORMAT" : "AGY_FAST_EDITS_FORMAT"}=${envMode}`;
   } else if (envMode !== "auto" && (cfgMode === "array" || cfgMode === "string")) {
     editsFormat = cfgMode;
     editsFormatSource = "config-override";
-    reason = `Configured in agy-fast-neo config.json (editsFormat=${cfgMode})`;
+    reason = `Configured in neon-fast config.json (editsFormat=${cfgMode})`;
   } else if (ruleEditsFormat !== void 0) {
     editsFormat = ruleEditsFormat;
     editsFormatSource = "compat-rule";
@@ -12881,9 +12881,9 @@ function resolveHostCompat(signals = {}, rules = HOST_COMPAT_RULES) {
   };
 }
 function getConfigPath(env = process.env) {
-  const custom = env.AGY_FAST_NEO_CACHE_DIR?.trim() || env.AGY_FAST_CACHE_DIR?.trim();
+  const custom = env.NEON_FAST_CACHE_DIR?.trim() || env.AGY_FAST_CACHE_DIR?.trim();
   const home = process.platform === "win32" ? env.USERPROFILE || env.HOME || os4.homedir() : env.HOME || env.USERPROFILE || os4.homedir();
-  const cacheDir = custom ? path7.resolve(custom) : path7.join(home, ".gemini", "cache", "agy-fast-neo");
+  const cacheDir = custom ? path7.resolve(custom) : path7.join(home, ".gemini", "cache", "neon-fast");
   return path7.join(cacheDir, "config.json");
 }
 function readSavedEditsFormatSync(env = process.env) {
@@ -13142,9 +13142,9 @@ function parseMcpServerCliArgs(argv, env = process.env) {
     };
   }
   if (tools === void 0) {
-    const envTools = env.AGY_FAST_NEO_TOOLS?.trim() || env.AGY_FAST_TOOLS?.trim();
+    const envTools = env.NEON_FAST_TOOLS?.trim() || env.AGY_FAST_TOOLS?.trim();
     if (envTools) {
-      const envName = env.AGY_FAST_NEO_TOOLS?.trim() ? "AGY_FAST_NEO_TOOLS" : "AGY_FAST_TOOLS";
+      const envName = env.NEON_FAST_TOOLS?.trim() ? "NEON_FAST_TOOLS" : "AGY_FAST_TOOLS";
       try {
         tools = parseToolFilter(envTools, envName);
       } catch (err) {
@@ -13174,19 +13174,19 @@ function parseServerCliArgs(argv, env = process.env) {
 function printMcpServerHelp() {
   process.stdout.write(
     [
-      "agy-fast-neo MCP stdio server",
+      "neon-fast MCP stdio server",
       "",
       "Usage:",
-      "  agy-fast-neo-mcp [--tools <tool1,tool2,...>] [--schema-compat <standard|minimal>]",
-      "  agy-fast-neo mcp [--tools <tool1,tool2,...>] [--schema-compat <standard|minimal>]",
-      "  agy-fast-neo-mcp --cli <search|outline|slice|edit|check> [args...]",
+      "  neon-fast-mcp [--tools <tool1,tool2,...>] [--schema-compat <standard|minimal>]",
+      "  neon-fast mcp [--tools <tool1,tool2,...>] [--schema-compat <standard|minimal>]",
+      "  neon-fast-mcp --cli <search|outline|slice|edit|check> [args...]",
       "",
       "Options:",
       "  --tools <list>",
       "      Comma-separated subset of MCP tools to expose",
-      `      (valid: ${ALL_MCP_TOOLS.join(", ")}; env: AGY_FAST_NEO_TOOLS / AGY_FAST_TOOLS).`,
+      `      (valid: ${ALL_MCP_TOOLS.join(", ")}; env: NEON_FAST_TOOLS / AGY_FAST_TOOLS).`,
       "  --schema-compat <standard|minimal>",
-      "      Schema keyword profile for tools/list (env: AGY_FAST_NEO_SCHEMA_COMPAT / AGY_FAST_SCHEMA_COMPAT).",
+      "      Schema keyword profile for tools/list (env: NEON_FAST_SCHEMA_COMPAT / AGY_FAST_SCHEMA_COMPAT).",
       "      'minimal' strips constraint/annotation keywords (minimum/maximum/minItems/maxItems/additionalProperties/default)",
       "      for strict JSON Schema subset hosts while keeping all runtime checks intact.",
       "  -h, --help",
@@ -13419,7 +13419,7 @@ function createAgyFastServer(options = {}) {
   const selectedTools = options.tools !== void 0 ? normalizeProvidedTools(options.tools) : void 0;
   const shouldRegister = (name) => !selectedTools || selectedTools.has(name);
   const schemaCompat = options.schemaCompat ?? parseSchemaCompatMode(
-    env.AGY_FAST_NEO_SCHEMA_COMPAT || env.AGY_FAST_SCHEMA_COMPAT
+    env.NEON_FAST_SCHEMA_COMPAT || env.AGY_FAST_SCHEMA_COMPAT
   ) ?? "standard";
   const applySchemaCompat = (def) => schemaCompat === "minimal" ? { ...def, inputSchema: sanitizeSchemaToMinimalSubset(def.inputSchema) } : def;
   let hostCompat = resolveHostCompat({
@@ -13509,7 +13509,7 @@ function createAgyFastServer(options = {}) {
     return { ok: true, value: { ...args, cwd: rawCwd } };
   };
   const server = new McpStdioServer({
-    name: "agy-fast-neo",
+    name: "neon-fast",
     version: SERVER_VERSION,
     instructions: "Batch independent searches, outlines, edits, and checks in one call (8800B inline cap); keep 1-2 <=800L reads or >150L known ranges on parallel read_file. Always pass absolute workspace cwd if roots/list is unavailable. Lazy read_slices accepts { cwd?, outlines?: string[], slices?: [{ path, ranges: [[s,e]] }], lineRanges?: ['path:s-e,s2-e2'], maxChars?: 8500 }.",
     onInitialize: ({ clientInfo }) => {

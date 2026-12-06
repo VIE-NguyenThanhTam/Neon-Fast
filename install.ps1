@@ -1,4 +1,4 @@
-# agy-fast-neo one-command installer for Windows PowerShell
+# neon-fast one-command installer for Windows PowerShell
 # Local usage:
 #   .\install.ps1
 #   .\install.ps1 --project C:\path\to\repo
@@ -122,7 +122,7 @@ $__agyFastState = @{ ExitCode = 0 }
         return $false
       }
       foreach ($prop in $manifest.PSObject.Properties) {
-        if (($prop.Name -ceq "name") -and ($prop.Value -is [string]) -and ($prop.Value -ceq "agy-fast-neo")) {
+        if (($prop.Name -ceq "name") -and ($prop.Value -is [string]) -and ($prop.Value -ceq "neon-fast")) {
           return $true
         }
       }
@@ -134,7 +134,7 @@ $__agyFastState = @{ ExitCode = 0 }
 
   # Never fall back to CWD when invoked via `irm ... | iex` ($IsFile is $false).
   # Only trust a local scripts/install.mjs when running an explicit install.ps1 file
-  # whose sibling plugin.json strictly identifies name === "agy-fast-neo".
+  # whose sibling plugin.json strictly identifies name === "neon-fast".
   if ($IsFile -and -not [string]::IsNullOrWhiteSpace($ScriptRoot) -and (Test-LocalAgyFastRepo -Candidate $ScriptRoot)) {
     $localInstaller = Join-Path (Join-Path $ScriptRoot "scripts") "install.mjs"
     Invoke-NodeInstaller -InstallerPath $localInstaller -ForwardArgs $forwardArgs -RunState $State
@@ -164,7 +164,7 @@ $__agyFastState = @{ ExitCode = 0 }
     }
   }
   $defaultTarget = if (-not [string]::IsNullOrWhiteSpace($userHome)) {
-    Join-Path $userHome (Join-Path ".gemini" (Join-Path "config" (Join-Path "plugins" "agy-fast-neo")))
+    Join-Path $userHome (Join-Path ".gemini" (Join-Path "config" (Join-Path "plugins" "neon-fast")))
   } else {
     ""
   }
@@ -178,7 +178,7 @@ $__agyFastState = @{ ExitCode = 0 }
     return
   }
 
-  $repoUrl = if (-not [string]::IsNullOrWhiteSpace($env:AGY_FAST_NEO_REPO)) { $env:AGY_FAST_NEO_REPO.Trim() } elseif (-not [string]::IsNullOrWhiteSpace($env:AGY_FAST_REPO)) { $env:AGY_FAST_REPO.Trim() } else { $defaultRepo }
+  $repoUrl = if (-not [string]::IsNullOrWhiteSpace($env:NEON_FAST_REPO)) { $env:NEON_FAST_REPO.Trim() } elseif (-not [string]::IsNullOrWhiteSpace($env:AGY_FAST_REPO)) { $env:AGY_FAST_REPO.Trim() } else { $defaultRepo }
   if ($repoUrl.StartsWith("-")) {
     Write-Error "Invalid repo URL: must not start with '-'." -ErrorAction Continue
     $State.ExitCode = 1
@@ -191,9 +191,9 @@ $__agyFastState = @{ ExitCode = 0 }
     return
   }
 
-  $tmpClone = Join-Path ([System.IO.Path]::GetTempPath()) ("agy-fast-install-" + [System.Guid]::NewGuid().ToString("N"))
+  $tmpClone = Join-Path ([System.IO.Path]::GetTempPath()) ("neon-fast-install-" + [System.Guid]::NewGuid().ToString("N"))
   try {
-    Write-Host "Cloning agy-fast-neo from $repoUrl..."
+    Write-Host "Cloning neon-fast from $repoUrl..."
     $savedEap = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
     try {

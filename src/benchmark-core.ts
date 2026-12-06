@@ -1341,7 +1341,11 @@ function sessionHasStartupSnapshot(steps: TranscriptStep[]): boolean {
   const identitySteps = fullSessionStepsMap.get(steps) ?? steps;
   for (const step of identitySteps) {
     if (typeof step.content !== "string") continue;
-    if (!step.content.includes("[agy-fast startup snapshot]")) continue;
+    if (
+      !step.content.includes("[neon-fast startup snapshot]") &&
+      !step.content.includes("[agy-fast startup snapshot]")
+    )
+      continue;
     if (step.type === "SYSTEM_MESSAGE") return true;
     if (step.type === "USER_INPUT" && step.content.includes("SessionStart")) {
       return true;

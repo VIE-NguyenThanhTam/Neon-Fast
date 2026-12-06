@@ -1,5 +1,5 @@
 {
-  "name": "agy-fast-neo",
+  "name": "neon-fast",
   "version": "1.0.0",
   "description": "Policy-compliant latency and tool-call accelerator plugin for Google Antigravity",
   "type": "module",
@@ -14,8 +14,8 @@
     "node": ">=20.0.0"
   },
   "bin": {
-    "agy-fast-neo": "./scripts/install.mjs",
-    "agy-fast-neo-mcp": "./dist/mcp-server.mjs"
+    "neon-fast": "./scripts/install.mjs",
+    "neon-fast-mcp": "./dist/mcp-server.mjs"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org/",

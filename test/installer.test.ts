@@ -40,17 +40,17 @@ describe("installer", () => {
 
   it("installs, runs doctor, upgrades idempotently, and uninstalls cleanly in isolated HOME", async () => {
     const env = makeIsolatedEnv(fakeHome);
-    const expectedDir = path.join(fakeHome, ".gemini", "config", "plugins", "agy-fast-neo");
+    const expectedDir = path.join(fakeHome, ".gemini", "config", "plugins", "neon-fast");
 
     const out1 = execFileSync(
       process.execPath,
       [INSTALL_SCRIPT, "install", "--no-enable"],
       { env, encoding: "utf8" },
     );
-    assert.match(out1, /Installed agy-fast-neo/);
+    assert.match(out1, /Installed neon-fast/);
     assert.match(out1, /MCP server\s+: OK \(5 tools:/);
     assert.match(out1, /Tool loading: core \(4\/5 tools eager in mcp_config\.json\)/);
-    assert.match(out1, /Skills\s+: OK \(3\/3: agy-fast-neo-handoff, agy-fast-neo-visual-verify, agy-fast-neo-swarm-cli\)/);
+    assert.match(out1, /Skills\s+: OK \(3\/3: neon-fast-handoff, neon-fast-visual-verify, neon-fast-swarm-cli\)/);
     assert.match(out1, /SessionStart: OK/);
     assert.match(out1, /PreInvocation: OK/);
 
@@ -60,9 +60,9 @@ describe("installer", () => {
       "mcp_config.json",
       "hooks.json",
       "rules/AGENTS.md",
-      "skills/agy-fast-neo-handoff/SKILL.md",
-      "skills/agy-fast-neo-visual-verify/SKILL.md",
-      "skills/agy-fast-neo-swarm-cli/SKILL.md",
+      "skills/neon-fast-handoff/SKILL.md",
+      "skills/neon-fast-visual-verify/SKILL.md",
+      "skills/neon-fast-swarm-cli/SKILL.md",
       "assets/logo.svg",
       "dist/mcp-server.mjs",
       "dist/session-start.mjs",
@@ -149,13 +149,13 @@ describe("installer", () => {
       [INSTALL_SCRIPT, "uninstall", "--no-enable"],
       { env, encoding: "utf8" },
     );
-    assert.match(rmOut, /Removed agy-fast-neo/);
+    assert.match(rmOut, /Removed neon-fast/);
     await assert.rejects(fs.stat(expectedDir));
   });
 
   it("supports --project and --link modes and valid shell syntax in install.sh", async () => {
     const env = makeIsolatedEnv(fakeHome);
-    const projectTarget = path.join(fakeProject, ".agents", "plugins", "agy-fast-neo");
+    const projectTarget = path.join(fakeProject, ".agents", "plugins", "neon-fast");
 
     execFileSync(
       process.execPath,
@@ -203,7 +203,7 @@ describe("installer", () => {
         env,
         encoding: "utf8",
       });
-      assert.match(shUn, /Removed agy-fast-neo/);
+      assert.match(shUn, /Removed neon-fast/);
       await assert.rejects(fs.stat(shTarget));
 
       // Uninstall via install.sh on clean HOME must NOT accidentally install
@@ -215,7 +215,7 @@ describe("installer", () => {
         });
         assert.match(unOut, /Nothing to remove/);
         await assert.rejects(
-          fs.stat(path.join(cleanHome, ".gemini", "config", "plugins", "agy-fast-neo")),
+          fs.stat(path.join(cleanHome, ".gemini", "config", "plugins", "neon-fast")),
         );
       } finally {
         await fs.rm(cleanHome, { recursive: true, force: true });
@@ -268,7 +268,7 @@ describe("installer", () => {
     assert.match(ps1, /\$manifest\s+-is\s+\[pscustomobject\]/);
     assert.match(ps1, /\$prop\.Name\s+-ceq\s+"name"/);
     assert.match(ps1, /\$prop\.Value\s+-is\s+\[string\]/);
-    assert.match(ps1, /\$prop\.Value\s+-ceq\s+"agy-fast-neo"/);
+    assert.match(ps1, /\$prop\.Value\s+-ceq\s+"neon-fast"/);
     // Platform-aware home resolution (with Windows HOMEDRIVE+HOMEPATH fallback), LiteralPath cleanup, and git option-injection guard
     assert.doesNotMatch(ps1, /Join-Path\s+\$env:USERPROFILE\b/);
     assert.match(ps1, /\$isWin\s*=\s*\(\$PSVersionTable\.PSVersion\.Major\s+-lt\s+6\)\s+-or\s+\$IsWindows/);
@@ -320,7 +320,7 @@ describe("installer", () => {
       await fs.mkdir(psHome, { recursive: true });
 
       // Decoy workspace pretends to be agy-fast
-      await fs.writeFile(path.join(project, "plugin.json"), JSON.stringify({ name: "agy-fast-neo" }), "utf8");
+      await fs.writeFile(path.join(project, "plugin.json"), JSON.stringify({ name: "neon-fast" }), "utf8");
       await fs.writeFile(
         path.join(project, "scripts", "install.mjs"),
         'console.log("DECOY_EXECUTED");\n',
@@ -395,7 +395,7 @@ describe("installer", () => {
         // 2. Explicit local file invocation from another CWD executes sibling scripts/install.mjs
         await fs.writeFile(
           path.join(localRepo, "plugin.json"),
-          JSON.stringify({ name: "agy-fast-neo" }),
+          JSON.stringify({ name: "neon-fast" }),
           "utf8",
         );
         const localRes = spawnSync(
@@ -414,10 +414,10 @@ describe("installer", () => {
         // 3. Foreign / array-coercion / single-element-array / key-or-value case-mismatch manifests reject local execution
         const invalidManifests = [
           JSON.stringify({ name: "other" }),
-          JSON.stringify({ name: ["agy-fast-neo", "evil"] }),
-          JSON.stringify([{ name: "agy-fast-neo" }]),
-          JSON.stringify({ name: "AGY-FAST-NEO" }),
-          JSON.stringify({ Name: "agy-fast-neo" }),
+          JSON.stringify({ name: ["neon-fast", "evil"] }),
+          JSON.stringify([{ name: "neon-fast" }]),
+          JSON.stringify({ name: "NEON-FAST" }),
+          JSON.stringify({ Name: "neon-fast" }),
         ];
         for (const badJson of invalidManifests) {
           await fs.writeFile(path.join(localRepo, "plugin.json"), badJson, "utf8");
@@ -504,7 +504,7 @@ describe("installer", () => {
       const nestedRepo = path.join(ancestorDir, "nested-repo");
       run([INSTALL_SCRIPT, "install", "--target", nestedRepo, "--no-enable"]);
       await fs.mkdir(path.join(nestedRepo, "src"), { recursive: true });
-      await fs.writeFile(path.join(ancestorDir, "plugin.json"), JSON.stringify({ name: "agy-fast-neo" }), "utf8");
+      await fs.writeFile(path.join(ancestorDir, "plugin.json"), JSON.stringify({ name: "neon-fast" }), "utf8");
       const nestedInstaller = path.join(nestedRepo, "scripts", "install.mjs");
       expectFail([nestedInstaller, "install", "--target", ancestorDir, "--no-enable"], /ancestor directory/);
       expectFail([nestedInstaller, "install", "--target", ancestorDir, "--link", "--no-enable"], /ancestor directory/);
@@ -604,9 +604,9 @@ describe("installer", () => {
       await fs.mkdir(path.join(customGeminiHome, "config"), { recursive: true });
 
       const env = makeIsolatedEnv(acpHome, { GEMINI_HOME: customGeminiHome });
-      const primaryDir = path.join(acpHome, ".gemini", "config", "plugins", "agy-fast-neo");
-      const t3PluginDir = path.join(t3ProfileRoot, "config", "plugins", "agy-fast-neo");
-      const envPluginDir = path.join(customGeminiHome, "config", "plugins", "agy-fast-neo");
+      const primaryDir = path.join(acpHome, ".gemini", "config", "plugins", "neon-fast");
+      const t3PluginDir = path.join(t3ProfileRoot, "config", "plugins", "neon-fast");
+      const envPluginDir = path.join(customGeminiHome, "config", "plugins", "neon-fast");
 
       // 1. Global install automatically syncs both T3 Code ACP profile and isolated GEMINI_HOME
       const out = execFileSync(process.execPath, [INSTALL_SCRIPT, "install", "--no-enable"], {
@@ -658,8 +658,8 @@ describe("installer", () => {
         env,
         encoding: "utf8",
       });
-      assert.match(unOut, /Removed agy-fast-neo from .*T3 Code ACP/);
-      assert.match(unOut, /Removed agy-fast-neo from .*GEMINI_HOME/);
+      assert.match(unOut, /Removed neon-fast from .*T3 Code ACP/);
+      assert.match(unOut, /Removed neon-fast from .*GEMINI_HOME/);
       await assert.rejects(fs.lstat(primaryDir));
       await assert.rejects(fs.lstat(t3PluginDir));
       await assert.rejects(fs.lstat(envPluginDir));
@@ -694,8 +694,8 @@ describe("installer", () => {
       await fs.symlink(realHome, linkHome, process.platform === "win32" ? "junction" : "dir");
 
       const aliasEnv = makeIsolatedEnv(linkHome, { GEMINI_HOME: realGemini });
-      const primaryViaLink = path.join(linkHome, ".gemini", "config", "plugins", "agy-fast-neo");
-      const primaryViaReal = path.join(realGemini, "config", "plugins", "agy-fast-neo");
+      const primaryViaLink = path.join(linkHome, ".gemini", "config", "plugins", "neon-fast");
+      const primaryViaReal = path.join(realGemini, "config", "plugins", "neon-fast");
 
       // 1. Copied global install: GEMINI_HOME aliases ~/.gemini -> must NOT delete primary or create self-loop
       const copyOut = execFileSync(process.execPath, [INSTALL_SCRIPT, "install", "--no-enable"], {
@@ -723,7 +723,7 @@ describe("installer", () => {
 
       // 3. Separate GEMINI_HOME alongside symlinked $HOME still syncs and uninstalls normally
       const sepEnv = makeIsolatedEnv(linkHome, { GEMINI_HOME: separateGemini });
-      const sepPluginDir = path.join(separateGemini, "config", "plugins", "agy-fast-neo");
+      const sepPluginDir = path.join(separateGemini, "config", "plugins", "neon-fast");
       const sepOut = execFileSync(process.execPath, [INSTALL_SCRIPT, "install", "--no-enable"], {
         env: sepEnv,
         encoding: "utf8",
@@ -747,7 +747,7 @@ describe("installer", () => {
     const externalSecret = path.join(localRulesHome, "outside-secret.txt");
     try {
       const env = makeIsolatedEnv(localRulesHome);
-      const pluginDir = path.join(localRulesHome, ".gemini", "config", "plugins", "agy-fast-neo");
+      const pluginDir = path.join(localRulesHome, ".gemini", "config", "plugins", "neon-fast");
       await fs.writeFile(externalSecret, "do-not-copy", "utf8");
 
       // Initial install
@@ -795,9 +795,9 @@ describe("installer", () => {
 
       // Migrating an existing copied isolated GEMINI_HOME profile to symlink preserves its unique rules/*.local.md into primary
       const isoGemini = path.join(localRulesHome, "custom-gemini");
-      const isoPluginDir = path.join(isoGemini, "config", "plugins", "agy-fast-neo");
+      const isoPluginDir = path.join(isoGemini, "config", "plugins", "neon-fast");
       await fs.mkdir(path.join(isoPluginDir, "rules"), { recursive: true });
-      await fs.writeFile(path.join(isoPluginDir, "plugin.json"), '{"name":"agy-fast-neo","version":"0.2.8"}\n', "utf8");
+      await fs.writeFile(path.join(isoPluginDir, "plugin.json"), '{"name":"neon-fast","version":"0.2.8"}\n', "utf8");
       await fs.writeFile(
         path.join(isoPluginDir, "rules", "iso-extra.local.md"),
         "---\ntrigger: always_on\n---\n# Isolated rule\n",
@@ -852,10 +852,10 @@ describe("installer", () => {
         HOME: modeHome,
         USERPROFILE: modeHome,
         AGY_FAST_AUTO_UPDATE: "off",
-        AGY_FAST_CACHE_DIR: path.join(modeHome, ".gemini", "cache", "agy-fast-neo"),
+        AGY_FAST_CACHE_DIR: path.join(modeHome, ".gemini", "cache", "neon-fast"),
       };
       delete env.AGY_FAST_TOOL_LOADING;
-      const pluginDir = path.join(modeHome, ".gemini", "config", "plugins", "agy-fast-neo");
+      const pluginDir = path.join(modeHome, ".gemini", "config", "plugins", "neon-fast");
       const mcpConfigPath = path.join(pluginDir, "mcp_config.json");
 
       // 1. Install with --tool-loading lazy strips eager declarations while passing doctor & agy validate
@@ -919,7 +919,7 @@ describe("installer", () => {
   it("falls back to atomic in-place sync on EBUSY/EPERM copied dir and fails clearly for --link", async () => {
     const busyHome = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-ebusy-"));
     const env = makeIsolatedEnv(busyHome);
-    const targetDir = path.join(busyHome, ".gemini", "config", "plugins", "agy-fast-neo");
+    const targetDir = path.join(busyHome, ".gemini", "config", "plugins", "neon-fast");
     let locker: ReturnType<typeof spawn> | null = null;
     try {
       execFileSync(
@@ -962,7 +962,7 @@ describe("installer", () => {
         [INSTALL_SCRIPT, "install", "--no-enable", "--no-acp"],
         { env, encoding: "utf8" },
       );
-      assert.match(reinstallOut, /Installed agy-fast-neo/);
+      assert.match(reinstallOut, /Installed neon-fast/);
       if (process.platform === "win32") {
         assert.match(reinstallOut, /updated files atomically in-place/i);
       }
@@ -994,7 +994,7 @@ describe("installer", () => {
           await fs.readFile(path.join(targetDir, "rules", "custom.local.md"), "utf8"),
           customRuleContent,
         );
-        assert.equal(JSON.parse(await fs.readFile(targetManifestPath, "utf8")).name, "agy-fast-neo");
+        assert.equal(JSON.parse(await fs.readFile(targetManifestPath, "utf8")).name, "neon-fast");
       }
     } finally {
       if (locker && locker.exitCode === null && locker.signalCode === null) {
@@ -1110,7 +1110,7 @@ describe("installer", () => {
         [INSTALL_SCRIPT, "mcp-config", "--quiet", "--target", customTarget],
         { env, encoding: "utf8" },
       );
-      assert.deepEqual(JSON.parse(jsonOut).mcpServers["agy-fast-neo"], {
+      assert.deepEqual(JSON.parse(jsonOut).mcpServers["neon-fast"], {
         command: "node",
         args: [expectedPosix],
       });
@@ -1120,7 +1120,7 @@ describe("installer", () => {
         [INSTALL_SCRIPT, "mcp-config", "--quiet", "--host=generic", "--schema-compat=minimal", "--target", customTarget],
         { env, encoding: "utf8" },
       );
-      assert.deepEqual(JSON.parse(minOut).mcpServers["agy-fast-neo"], {
+      assert.deepEqual(JSON.parse(minOut).mcpServers["neon-fast"], {
         command: "node",
         args: [expectedPosix, "--schema-compat=minimal"],
       });
@@ -1202,7 +1202,7 @@ describe("installer", () => {
         ],
         { env, encoding: "utf8" },
       );
-      assert.deepEqual(JSON.parse(filteredJsonOut).mcpServers["agy-fast-neo"], {
+      assert.deepEqual(JSON.parse(filteredJsonOut).mcpServers["neon-fast"], {
         command: "node",
         args: [expectedPosix, "--tools", "batch_search,quick_outline", "--schema-compat=minimal"],
       });
@@ -1373,7 +1373,7 @@ describe("installer", () => {
   });
 
   it("keeps bundled skill descriptions concise, includes lazy read_slices schemas, and detects global-vs-project MCP conflicts in doctor", async () => {
-    for (const skill of ["agy-fast-neo-handoff", "agy-fast-neo-visual-verify", "agy-fast-neo-swarm-cli"]) {
+    for (const skill of ["neon-fast-handoff", "neon-fast-visual-verify", "neon-fast-swarm-cli"]) {
       const raw = await fs.readFile(path.join(process.cwd(), "skills", skill, "SKILL.md"), "utf8");
       const fm = raw.match(/^---\n([\s\S]*?)\n---/);
       assert.ok(fm, `${skill}/SKILL.md must have YAML frontmatter`);
@@ -1385,7 +1385,7 @@ describe("installer", () => {
       );
     }
     const swarmSkill = await fs.readFile(
-      path.join(process.cwd(), "skills", "agy-fast-neo-swarm-cli", "SKILL.md"),
+      path.join(process.cwd(), "skills", "neon-fast-swarm-cli", "SKILL.md"),
       "utf8",
     );
     assert.match(swarmSkill, /read_slices.*lineRanges/);
@@ -1400,7 +1400,7 @@ describe("installer", () => {
         [INSTALL_SCRIPT, "install", "--no-enable", "--no-acp", "--tool-loading", "eager"],
         { env, encoding: "utf8" },
       );
-      const globalManifestPath = path.join(conflictHome, ".gemini", "config", "plugins", "agy-fast-neo", "plugin.json");
+      const globalManifestPath = path.join(conflictHome, ".gemini", "config", "plugins", "neon-fast", "plugin.json");
       const globalManifest = JSON.parse(await fs.readFile(globalManifestPath, "utf8")) as Record<string, unknown>;
       globalManifest.version = "0.3.4";
       await fs.writeFile(globalManifestPath, `${JSON.stringify(globalManifest, null, 2)}\n`, "utf8");
@@ -1415,7 +1415,7 @@ describe("installer", () => {
         [INSTALL_SCRIPT, "doctor", "--project", conflictProj, "--no-acp"],
         { env, encoding: "utf8" },
       );
-      assert.match(conflictDocOut, /Global sync\s+: CONFLICT — global .* \(v0\.3\.4, 5\/5 eager\) shares server 'agy-fast-neo_fast' with this project install \(v1\.0\.0, 4\/5 eager\)/);
+      assert.match(conflictDocOut, /Global sync\s+: CONFLICT — global .* \(v0\.3\.4, 5\/5 eager\) shares server 'neon-fast_fast' with this project install \(v1\.0\.0, 4\/5 eager\)/);
 
       // Matching global version + eager count suppresses conflict notice
       execFileSync(
@@ -1451,9 +1451,9 @@ describe("installer", () => {
         ".gemini",
         "config",
         "plugins",
-        "agy-fast-neo",
+        "neon-fast",
         "skills",
-        "agy-fast-neo-handoff",
+        "neon-fast-handoff",
         "SKILL.md",
       );
       await fs.rm(globalNeoSkill, { force: true });

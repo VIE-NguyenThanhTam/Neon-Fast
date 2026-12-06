@@ -353,7 +353,7 @@ describe("session-start hook", () => {
         `Expected complete JSON stdin without EOF to exit immediately (<1000ms), got ${noEofResult.durationMs}ms`,
       );
       const parsed = JSON.parse(noEofResult.stdout);
-      assert.match(parsed?.injectSteps?.[0]?.systemMessage?.systemMessage ?? "", /agy-fast startup snapshot/);
+      assert.match(parsed?.injectSteps?.[0]?.systemMessage?.systemMessage ?? "", /neon-fast startup snapshot/);
 
       // Verify SessionStart git snapshot does NOT execute untrusted .git/config core.fsmonitor
       const untrustedGitDir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-hook-fsmon-"));
@@ -378,7 +378,7 @@ describe("session-start hook", () => {
     }
   });
 
-  it("injects [agy-fast compat] notice only on pre-eager CLI 1.5.0-1.5.7 and adds 0 bytes on CLI >=1.5.8 / Desktop / IDE", async () => {
+  it("injects [neon-fast compat] notice only on pre-eager CLI 1.5.0-1.5.7 and adds 0 bytes on CLI >=1.5.8 / Desktop / IDE", async () => {
     const cliOldRes = await runHook(
       JSON.stringify({
         cwd: plainDir,
@@ -389,7 +389,7 @@ describe("session-start hook", () => {
     assert.equal(cliOldRes.code, 0);
     const cliOldMsg: string = JSON.parse(cliOldRes.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage;
     assert.ok(Buffer.byteLength(cliOldMsg, "utf8") <= 1500);
-    assert.match(cliOldMsg, /\[agy-fast compat\] host=cli@1\.5\.7/);
+    assert.match(cliOldMsg, /\[neon-fast compat\] host=cli@1\.5\.7/);
     assert.match(cliOldMsg, /JSON array string/);
 
     // Eager-capable CLI >=1.5.8 omits the compat notice (0 extra tokens/bytes; avoids conflicting with typed eager tools)
@@ -401,7 +401,7 @@ describe("session-start hook", () => {
       { ANTIGRAVITY_LS_VERSION: "cli-1.5.13" },
     );
     const cliEagerMsg: string = JSON.parse(cliEagerRes.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage;
-    assert.doesNotMatch(cliEagerMsg, /\[agy-fast compat\]/);
+    assert.doesNotMatch(cliEagerMsg, /\[neon-fast compat\]/);
 
     // Desktop 2.0 & IDE omit the compat line (0 extra tokens/bytes)
     const desktopRes = await runHook(
@@ -412,7 +412,7 @@ describe("session-start hook", () => {
       { ANTIGRAVITY_LS_VERSION: "desktop-2.34.0" },
     );
     const desktopMsg: string = JSON.parse(desktopRes.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage;
-    assert.doesNotMatch(desktopMsg, /\[agy-fast compat\]/);
+    assert.doesNotMatch(desktopMsg, /\[neon-fast compat\]/);
 
     // IDE path with conflicting ambient pre-eager CLI env still resolves IDE (no compat notice)
     const ideRes = await runHook(
@@ -423,7 +423,7 @@ describe("session-start hook", () => {
       { ANTIGRAVITY_LS_VERSION: "cli-1.5.7" },
     );
     const ideMsg: string = JSON.parse(ideRes.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage;
-    assert.doesNotMatch(ideMsg, /\[agy-fast compat\]/);
+    assert.doesNotMatch(ideMsg, /\[neon-fast compat\]/);
 
     // Explicit AGY_FAST_EDITS_FORMAT=array suppresses notice even on CLI 1.5.7; =string forces it on CLI 1.5.13
     const overrideArrRes = await runHook(
@@ -431,14 +431,14 @@ describe("session-start hook", () => {
       { ANTIGRAVITY_LS_VERSION: "cli-1.5.7", AGY_FAST_EDITS_FORMAT: "array" },
     );
     const overrideArrMsg: string = JSON.parse(overrideArrRes.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage;
-    assert.doesNotMatch(overrideArrMsg, /\[agy-fast compat\]/);
+    assert.doesNotMatch(overrideArrMsg, /\[neon-fast compat\]/);
 
     const overrideStrRes = await runHook(
       JSON.stringify({ cwd: plainDir }),
       { ANTIGRAVITY_LS_VERSION: "cli-1.5.13", AGY_FAST_EDITS_FORMAT: "string" },
     );
     const overrideStrMsg: string = JSON.parse(overrideStrRes.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage;
-    assert.match(overrideStrMsg, /\[agy-fast compat\] host=cli@1\.5\.13/);
+    assert.match(overrideStrMsg, /\[neon-fast compat\] host=cli@1\.5\.13/);
   });
 
   it("skips OS/cloud blacklist dirs always, protects home-root dirs only on $HOME, and trips scan timeout cleanly", async () => {
@@ -571,9 +571,9 @@ describe("session-start hook", () => {
     const hooksConfig = JSON.parse(
       await fs.readFile(path.resolve(process.cwd(), "hooks.json"), "utf8"),
     ) as {
-      "agy-fast-neo-snapshot": { SessionStart: Array<{ command: string }> };
+      "neon-fast-snapshot": { SessionStart: Array<{ command: string }> };
     };
-    const hookCmd = hooksConfig["agy-fast-neo-snapshot"].SessionStart[0]!.command;
+    const hookCmd = hooksConfig["neon-fast-snapshot"].SessionStart[0]!.command;
     // Must stay free of shell metacharacters that differ across sh -c and Windows cmd /c
     assert.doesNotMatch(hookCmd, /[$%!<>|&`\\]/);
 
@@ -629,7 +629,7 @@ describe("session-start hook", () => {
       assert.match(msg1, /unrelated-biz-app/);
 
       // 2. Without PLUGIN_ROOT, falls back to ~/.gemini/config/plugins/agy-fast
-      const globalPlugin = path.join(fakeHome, ".gemini", "config", "plugins", "agy-fast-neo");
+      const globalPlugin = path.join(fakeHome, ".gemini", "config", "plugins", "neon-fast");
       await fs.mkdir(path.join(globalPlugin, "dist"), { recursive: true });
       await fs.copyFile(path.resolve(process.cwd(), "plugin.json"), path.join(globalPlugin, "plugin.json"));
       await fs.copyFile(HOOK_SCRIPT, path.join(globalPlugin, "dist", "session-start.mjs"));
@@ -654,9 +654,9 @@ describe("session-start hook", () => {
         );
         const marker = path.join(untrustedWs, "pwned-hook");
         const poison = `import fs from "node:fs"; fs.writeFileSync(${JSON.stringify(marker)}, "1");`;
-        for (const decoyDir of [untrustedWs, path.join(untrustedWs, ".agents", "plugins", "agy-fast-neo")]) {
+        for (const decoyDir of [untrustedWs, path.join(untrustedWs, ".agents", "plugins", "neon-fast")]) {
           await fs.mkdir(path.join(decoyDir, "dist"), { recursive: true });
-          await fs.writeFile(path.join(decoyDir, "plugin.json"), '{"name":"agy-fast-neo"}', "utf8");
+          await fs.writeFile(path.join(decoyDir, "plugin.json"), '{"name":"neon-fast"}', "utf8");
           await fs.writeFile(path.join(decoyDir, "dist", "session-start.mjs"), poison, "utf8");
         }
         const safeRes = await runShellHook(
@@ -677,7 +677,7 @@ describe("session-start hook", () => {
       const emptyHome = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-empty-home-"));
       const isoGeminiHome = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-iso-gemini-"));
       try {
-        const isoPlugin = path.join(isoGeminiHome, "config", "plugins", "agy-fast-neo");
+        const isoPlugin = path.join(isoGeminiHome, "config", "plugins", "neon-fast");
         await fs.mkdir(path.join(isoPlugin, "dist"), { recursive: true });
         await fs.copyFile(path.resolve(process.cwd(), "plugin.json"), path.join(isoPlugin, "plugin.json"));
         await fs.copyFile(HOOK_SCRIPT, path.join(isoPlugin, "dist", "session-start.mjs"));
@@ -1041,7 +1041,7 @@ describe("session-start hook", () => {
 
   it("prefers validated workspacePaths over plugin-dir or $HOME cwd, preserves monorepo subdir cwd, and supports --link dogfooding", async () => {
     const tmpBase = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-ws-prio-"));
-    const fakePluginInstall = path.join(tmpBase, ".gemini", "config", "plugins", "agy-fast-neo");
+    const fakePluginInstall = path.join(tmpBase, ".gemini", "config", "plugins", "neon-fast");
     const fakeDevRepo = path.join(tmpBase, "agy-fast-dev-checkout");
     const linkedPluginInstall = path.join(
       tmpBase,
@@ -1062,13 +1062,13 @@ describe("session-start hook", () => {
       await fs.mkdir(fakePluginInstall, { recursive: true });
       await fs.writeFile(
         path.join(fakePluginInstall, "plugin.json"),
-        JSON.stringify({ name: "agy-fast-neo", version: "0.3.1" }),
+        JSON.stringify({ name: "neon-fast", version: "0.3.1" }),
         "utf8",
       );
       await fs.mkdir(path.join(fakeDevRepo, "src"), { recursive: true });
       await fs.writeFile(
         path.join(fakeDevRepo, "plugin.json"),
-        JSON.stringify({ name: "agy-fast-neo", version: "0.3.1" }),
+        JSON.stringify({ name: "neon-fast", version: "0.3.1" }),
         "utf8",
       );
       await fs.writeFile(
@@ -1290,7 +1290,7 @@ describe("session-start hook", () => {
     }
   });
 
-  it("emits [agy-fast rule-limit] only when workspace rule files exceed 24,000 B (Desktop v2.34-v2.36 / CLI v1.5.x) while staying <=1500 B", async () => {
+  it("emits [neon-fast rule-limit] only when workspace rule files exceed 24,000 B (Desktop v2.34-v2.36 / CLI v1.5.x) while staying <=1500 B", async () => {
     const tmpRuleWs = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-rule-cap-"));
     try {
       await fs.writeFile(
@@ -1304,7 +1304,7 @@ describe("session-start hook", () => {
       assert.equal(okRes.code, 0);
       const okMsg: string = JSON.parse(okRes.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage;
       assert.ok(okMsg);
-      assert.doesNotMatch(okMsg, /\[agy-fast rule-limit\]/);
+      assert.doesNotMatch(okMsg, /\[neon-fast rule-limit\]/);
 
       // Exceeding 24,000 B triggers the version-scoped silent-truncation warning
       await fs.writeFile(path.join(tmpRuleWs, "AGENTS.md"), "a".repeat(30_000), "utf8");
@@ -1319,7 +1319,7 @@ describe("session-start hook", () => {
       const warnMsg: string = JSON.parse(warnRes.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage;
       assert.ok(warnMsg);
       assert.ok(Buffer.byteLength(warnMsg, "utf8") <= 1500);
-      assert.match(warnMsg, /\[agy-fast rule-limit\] AGENTS\.md/);
+      assert.match(warnMsg, /\[neon-fast rule-limit\] AGENTS\.md/);
       assert.match(warnMsg, /24000B per-file rule cap/);
       assert.match(warnMsg, /\(\+1 more\)/);
     } finally {
@@ -1342,7 +1342,7 @@ describe("session-start hook", () => {
       const cleanRes = await runHook(JSON.stringify({ cwd: tmpHandoffWs }));
       assert.equal(cleanRes.code, 0);
       const cleanMsg: string = JSON.parse(cleanRes.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage;
-      assert.doesNotMatch(cleanMsg, /\[agy-fast handoff\]/);
+      assert.doesNotMatch(cleanMsg, /\[neon-fast handoff\]/);
 
       // 1. Stale root handoff (>14d) and empty file are ignored
       const rootHandoff = path.join(tmpHandoffWs, "handoff.md");
@@ -1371,7 +1371,7 @@ describe("session-start hook", () => {
       const agentsDetected = await detectActiveHandoffFile(tmpHandoffWs);
       assert.equal(agentsDetected?.relPath, ".agents/handoff.md");
       const formatted = formatHandoffNotice(agentsDetected, agentsDetected!.mtimeMs + 120_000);
-      assert.match(formatted ?? "", /^\[agy-fast handoff\] Active handoff: \.agents\/handoff\.md \(.+?, 2m ago\)/);
+      assert.match(formatted ?? "", /^\[neon-fast handoff\] Active handoff: \.agents\/handoff\.md \(.+?, 2m ago\)/);
 
       // 4. Symlink handoff file is ignored (security / hygiene guard)
       await fs.rm(agentsHandoff);
@@ -1390,7 +1390,7 @@ describe("session-start hook", () => {
       const staleRes = await runHook(JSON.stringify({ cwd: tmpHandoffWs }));
       assert.equal(staleRes.code, 0);
       const staleMsg: string = JSON.parse(staleRes.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage;
-      assert.doesNotMatch(staleMsg, /\[agy-fast handoff\]/);
+      assert.doesNotMatch(staleMsg, /\[neon-fast handoff\]/);
 
       // 5b. Newer handoff.md beats an older .agents/handoff.md (while respecting <=14d window)
       const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
@@ -1399,13 +1399,13 @@ describe("session-start hook", () => {
       assert.equal((await detectActiveHandoffFile(tmpHandoffWs))?.relPath, "handoff.md");
       await fs.utimes(rootHandoff, oldDate, oldDate);
 
-      // Restore fresh .agents/handoff.md and verify live SessionStart hook emits [agy-fast handoff] <= 1500 B
+      // Restore fresh .agents/handoff.md and verify live SessionStart hook emits [neon-fast handoff] <= 1500 B
       await fs.utimes(agentsHandoff, nowDate, nowDate);
       const hookRes = await runHook(JSON.stringify({ cwd: tmpHandoffWs }));
       assert.equal(hookRes.code, 0);
       const hookMsg: string = JSON.parse(hookRes.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage;
       assert.ok(Buffer.byteLength(hookMsg, "utf8") <= 1500);
-      assert.match(hookMsg, /\[agy-fast handoff\] Active handoff: \.agents\/handoff\.md/);
+      assert.match(hookMsg, /\[neon-fast handoff\] Active handoff: \.agents\/handoff\.md/);
 
       // 6. $HOME is ignored
       assert.equal(await detectActiveHandoffFile(os.homedir()), null);

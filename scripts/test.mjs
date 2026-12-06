@@ -23,12 +23,13 @@ if (entries.length === 0) {
 // Run the suite with an empty throw-away home so a contributor's own setup cannot change the
 // results: global and system git config (commit/tag signing, hooks, status settings), config
 // injected through GIT_CONFIG_* variables, global ignore files (which ripgrep reads as well),
-// local agy-fast switches (AGY_FAST_AUTO_UPDATE, AGY_FAST_UPDATE_CHANNEL, ...), and
+// local neon-fast switches (NEON_FAST_AUTO_UPDATE, NEON_FAST_UPDATE_CHANNEL, ...), and
 // Antigravity/plugin host context (GEMINI_HOME, PLUGIN_ROOT, AGY_PLUGIN_ROOT, ANTIGRAVITY_*)
 // are not inherited.
 // Names are matched case-insensitively so Windows duplicates such as `Home` + `HOME` cannot survive.
 const DROPPED_ENV = new RegExp(
   `^(?:${[
+    "NEON_FAST_.*",
     "AGY_FAST_.*",
     "NODE_USE_ENV_PROXY",
     "HOME|USERPROFILE|HOMEDRIVE|HOMEPATH|XDG_CONFIG_HOME",
@@ -63,7 +64,10 @@ try {
 
   const [nodeMajor, nodeMinor] = process.versions.node.split(".").map(Number);
   const supportsTestConcurrency = nodeMajor > 20 || (nodeMajor === 20 && nodeMinor >= 10);
-  const envConcurrency = Number.parseInt(process.env.AGY_FAST_TEST_CONCURRENCY ?? "", 10);
+  const envConcurrency = Number.parseInt(
+    process.env.NEON_FAST_TEST_CONCURRENCY ?? process.env.AGY_FAST_TEST_CONCURRENCY ?? "",
+    10,
+  );
   const concurrencyArgs = supportsTestConcurrency
     ? Number.isInteger(envConcurrency) && envConcurrency > 0
       ? [`--test-concurrency=${envConcurrency}`]
@@ -77,7 +81,7 @@ try {
     ...outFiles,
   ];
 
-  testHome = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-test-home-"));
+  testHome = await fs.mkdtemp(path.join(os.tmpdir(), "neon-fast-test-home-"));
   await fs.writeFile(path.join(testHome, ".gitconfig"), "[safe]\n\tdirectory = *\n", "utf8");
   const testEnv = { ...process.env };
   for (const key of Object.keys(testEnv)) {

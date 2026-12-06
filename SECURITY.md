@@ -11,18 +11,18 @@ Security fixes are applied to the latest release and the `main` branch:
 
 ## Security Model
 
-`agy-fast-neo` is designed to be auditable, reproducible, and minimally privileged:
+`neon-fast` is designed to be auditable, reproducible, and minimally privileged:
 
 - **Zero runtime dependencies** — pre-built, unminified single-file ESM bundles in `dist/` (`package.json` has zero `dependencies`, eliminating transitive `node_modules` supply-chain risk).
 - **100% local execution** — the MCP server runs over local Stdio (`node dist/mcp-server.mjs`) and never sends source code, transcripts, or prompts to any third-party endpoint.
-- **Workspace write boundary & `.git` guard** — `apply_edits` defaults to refusing file writes and `verify.cwd` targets outside workspace `cwd` (including `../`, out-of-workspace absolute paths, symlink/directory-symlink escapes, and `.git` internal metadata; opt out explicitly via `AGY_FAST_ALLOW_OUTSIDE_CWD=1`), and `rules/AGENTS.md` prohibits write tools in read-only Plan Mode.
+- **Workspace write boundary & `.git` guard** — `apply_edits` defaults to refusing file writes and `verify.cwd` targets outside workspace `cwd` (including `../`, out-of-workspace absolute paths, symlink/directory-symlink escapes, and `.git` internal metadata; opt out explicitly via `NEON_FAST_ALLOW_OUTSIDE_CWD=1`), and `rules/AGENTS.md` prohibits write tools in read-only Plan Mode.
 - **Read-only Git allowlist & least-privilege mode** — `batch_search` strictly restricts `git` queries to an allowlist of read-only subcommands and blocks flag injection (`-c`, `--git-dir`, `--ext-diff`, etc.). Users who want a strictly read-only MCP process can expose only `--tools batch_search,quick_outline,read_slices`.
-- **Notify-by-default updater with anti-tag-hijacking & SHA-256 verification** — background update checks default to **`notify`-only** (never silently overwriting local `dist/*.mjs` or rules unless you run `update` or explicitly opt in via `config --auto-update auto`; disable all network checks with `config --auto-update off` / `AGY_FAST_AUTO_UPDATE=off`). Checks only contact `github.com` / `api.github.com` / `objects.githubusercontent.com` / `release-assets.githubusercontent.com` over HTTPS, pin observed release tag → commit SHAs (`knownTagCommits`) to hard-refuse force re-tagged / hijacked tags, verify cloned `HEAD` matches the peeled commit SHA, verify GitHub Release `SHA256SUMS.txt` digests (strictly required when `AGY_FAST_REQUIRE_CHECKSUMS=1`), and run a live MCP smoke test in an isolated staging dir before atomic swap.
+- **Notify-by-default updater with anti-tag-hijacking & SHA-256 verification** — background update checks default to **`notify`-only** (never silently overwriting local `dist/*.mjs` or rules unless you run `update` or explicitly opt in via `config --auto-update auto`; disable all network checks with `config --auto-update off` / `NEON_FAST_AUTO_UPDATE=off`). Checks only contact `github.com` / `api.github.com` / `objects.githubusercontent.com` / `release-assets.githubusercontent.com` over HTTPS, pin observed release tag → commit SHAs (`knownTagCommits`) to hard-refuse force re-tagged / hijacked tags, verify cloned `HEAD` matches the peeled commit SHA, verify GitHub Release `SHA256SUMS.txt` digests (strictly required when `NEON_FAST_REQUIRE_CHECKSUMS=1`), and run a live MCP smoke test in an isolated staging dir before atomic swap.
 - **Immutable release pipeline & build provenance** — `v*` tags are protected against deletion/updates, GitHub Actions workflows pin third-party actions to full 40-char commit SHAs, and releases publish `SHA256SUMS.txt` plus SLSA build provenance attestations (`actions/attest-build-provenance`).
 
 ## 2-Minute Independent Supply-Chain Audit
 
-Any developer can independently verify `agy-fast-neo` locally without trusting pre-built binaries:
+Any developer can independently verify `neon-fast` locally without trusting pre-built binaries:
 
 1. **Confirm zero runtime dependencies**: Inspect `package.json` — only 3 build-time `devDependencies` (`esbuild`, `typescript`, `@types/node`), zero `dependencies`.
 2. **Verify reproducible bundles (`dist/` == `src/`)**:
@@ -46,10 +46,10 @@ Any developer can independently verify `agy-fast-neo` locally without trusting p
    gh attestation verify dist/pre-invocation.mjs --repo VIE-NguyenThanhTam/Neon-Fast
    ```
 5. **Lock down runtime surface (optional)**:
-   - **Air-gapped / 0 network**: `node ~/.gemini/config/plugins/agy-fast-neo/scripts/install.mjs config --auto-update off`
-   - **Strict checksum enforcement on updates**: `AGY_FAST_REQUIRE_CHECKSUMS=1`
-   - **Read-only MCP**: `--tools batch_search,quick_outline,read_slices` (or `AGY_FAST_TOOLS`)
-   - **Pinned install**: clone a specific tag (`git checkout v1.0.0 && ./install.sh`) or run `npx agy-fast-neo@1.0.0` instead of tracking `main`.
+   - **Air-gapped / 0 network**: `node ~/.gemini/config/plugins/neon-fast/scripts/install.mjs config --auto-update off`
+   - **Strict checksum enforcement on updates**: `NEON_FAST_REQUIRE_CHECKSUMS=1`
+   - **Read-only MCP**: `--tools batch_search,quick_outline,read_slices` (or `NEON_FAST_TOOLS`)
+   - **Pinned install**: clone a specific tag (`git checkout v1.0.0 && ./install.sh`) or run `npx neon-fast@1.0.0` instead of tracking `main`.
 
 ## Reporting a Vulnerability
 

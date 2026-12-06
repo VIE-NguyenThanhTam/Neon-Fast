@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// agy-fast-neo Background & CLI Auto-Updater (zero-dependency ESM)
+// neon-fast Background & CLI Auto-Updater (zero-dependency ESM)
 
 
 // src/updater.ts
@@ -321,9 +321,9 @@ var UPDATER_RUNTIME_FILES = [
   "mcp_config.json",
   "hooks.json",
   "rules/AGENTS.md",
-  "skills/agy-fast-neo-handoff/SKILL.md",
-  "skills/agy-fast-neo-visual-verify/SKILL.md",
-  "skills/agy-fast-neo-swarm-cli/SKILL.md",
+  "skills/neon-fast-handoff/SKILL.md",
+  "skills/neon-fast-visual-verify/SKILL.md",
+  "skills/neon-fast-swarm-cli/SKILL.md",
   "assets/logo.svg",
   "dist/mcp-server.mjs",
   "dist/session-start.mjs",
@@ -397,8 +397,8 @@ function canonicalizePathForStateKey(targetPath, platform = process.platform) {
   return platform === "win32" || platform === "darwin" ? normalized.toLowerCase() : normalized;
 }
 function getUpdaterPaths(env = process.env, pluginDir) {
-  const custom = env.AGY_FAST_NEO_CACHE_DIR?.trim() || env.AGY_FAST_CACHE_DIR?.trim();
-  const cacheDir = custom ? path2.resolve(custom) : path2.join(getHomeDir(env), ".gemini", "cache", "agy-fast-neo");
+  const custom = env.NEON_FAST_CACHE_DIR?.trim() || env.AGY_FAST_CACHE_DIR?.trim();
+  const cacheDir = custom ? path2.resolve(custom) : path2.join(getHomeDir(env), ".gemini", "cache", "neon-fast");
   let stateDir = cacheDir;
   if (!custom && pluginDir && pluginDir.trim()) {
     const defaultGlobalPluginDir = path2.join(
@@ -406,7 +406,7 @@ function getUpdaterPaths(env = process.env, pluginDir) {
       ".gemini",
       "config",
       "plugins",
-      "agy-fast-neo"
+      "neon-fast"
     );
     const canonPlugin = canonicalizePathForStateKey(pluginDir);
     const canonDefault = canonicalizePathForStateKey(defaultGlobalPluginDir);
@@ -546,13 +546,13 @@ function isChecksumsRequired(env = process.env) {
   if (process.platform === "win32") {
     for (const [key, value] of Object.entries(env)) {
       const upper = key.toUpperCase();
-      if (upper === "AGY_FAST_NEO_REQUIRE_CHECKSUMS" || upper === "AGY_FAST_REQUIRE_CHECKSUMS") {
+      if (upper === "NEON_FAST_REQUIRE_CHECKSUMS" || upper === "AGY_FAST_REQUIRE_CHECKSUMS") {
         raw = value;
-        if (upper === "AGY_FAST_NEO_REQUIRE_CHECKSUMS") break;
+        if (upper === "NEON_FAST_REQUIRE_CHECKSUMS") break;
       }
     }
   } else {
-    raw = env.AGY_FAST_NEO_REQUIRE_CHECKSUMS ?? env.AGY_FAST_REQUIRE_CHECKSUMS;
+    raw = env.NEON_FAST_REQUIRE_CHECKSUMS ?? env.AGY_FAST_REQUIRE_CHECKSUMS;
   }
   const norm = (raw ?? "").trim().toLowerCase();
   return norm === "1" || norm === "true" || norm === "yes" || norm === "on";
@@ -663,7 +663,7 @@ async function fetchReleaseChecksumsAsset(opts) {
   }
   const ghHeaders = {
     Accept: "application/vnd.github+json",
-    "User-Agent": "agy-fast-neo-updater"
+    "User-Agent": "neon-fast-updater"
   };
   try {
     const relRes = await doFetch(
@@ -706,7 +706,7 @@ async function fetchReleaseChecksumsAsset(opts) {
       return { status: "error", reason: "SHA256SUMS.txt exceeds maximum allowed size" };
     }
     const dlRes = await doFetch(parsedUrl.toString(), {
-      headers: { "User-Agent": "agy-fast-neo-updater" },
+      headers: { "User-Agent": "neon-fast-updater" },
       signal: AbortSignal.timeout(opts.timeoutMs)
     });
     if (!dlRes.ok) {
@@ -854,26 +854,26 @@ async function applyToolLoadingToMcpConfig(pluginDir, mode) {
 async function resolveUpdaterSettings(env = process.env) {
   const cfg = await readUpdaterConfig(env);
   const envMode = parseAutoUpdateMode(
-    env.AGY_FAST_NEO_AUTO_UPDATE ?? env.AGY_FAST_AUTO_UPDATE
+    env.NEON_FAST_AUTO_UPDATE ?? env.AGY_FAST_AUTO_UPDATE
   );
   const cfgMode = parseAutoUpdateMode(cfg.autoUpdate);
   const mode = envMode ?? cfgMode ?? "notify";
   const envHours = Number.parseFloat(
-    env.AGY_FAST_NEO_UPDATE_INTERVAL_HOURS ?? env.AGY_FAST_UPDATE_INTERVAL_HOURS ?? ""
+    env.NEON_FAST_UPDATE_INTERVAL_HOURS ?? env.AGY_FAST_UPDATE_INTERVAL_HOURS ?? ""
   );
   const rawHours = Number.isFinite(envHours) && envHours >= 0.01 ? envHours : typeof cfg.checkIntervalHours === "number" && cfg.checkIntervalHours >= 0.01 ? cfg.checkIntervalHours : DEFAULT_CHECK_INTERVAL_HOURS;
   const checkIntervalHours = Math.max(0.01, Math.min(24 * 30, rawHours));
   const envChan = parseUpdateChannel(
-    env.AGY_FAST_NEO_UPDATE_CHANNEL ?? env.AGY_FAST_UPDATE_CHANNEL
+    env.NEON_FAST_UPDATE_CHANNEL ?? env.AGY_FAST_UPDATE_CHANNEL
   );
   const cfgChan = parseUpdateChannel(cfg.channel);
   const channel = envChan ?? cfgChan ?? "release";
   const envToolLoading = parseToolLoadingMode(
-    env.AGY_FAST_NEO_TOOL_LOADING ?? env.AGY_FAST_TOOL_LOADING
+    env.NEON_FAST_TOOL_LOADING ?? env.AGY_FAST_TOOL_LOADING
   );
   const cfgToolLoading = parseToolLoadingMode(cfg.toolLoading);
   const toolLoading = envToolLoading ?? cfgToolLoading ?? "core";
-  const repoUrl = env.AGY_FAST_NEO_REPO?.trim() || env.AGY_FAST_REPO?.trim() || cfg.repoUrl?.trim() || DEFAULT_REPO_URL;
+  const repoUrl = env.NEON_FAST_REPO?.trim() || env.AGY_FAST_REPO?.trim() || cfg.repoUrl?.trim() || DEFAULT_REPO_URL;
   return {
     mode,
     checkIntervalHours,
@@ -909,7 +909,7 @@ async function detectInstallKind(pluginDir) {
     return "copied";
   }
   const norm = resolved.split(path2.sep).join("/").toLowerCase();
-  const isPluginInstallDir = norm.endsWith("/plugins/agy-fast-neo") || norm.includes("/plugins/agy-fast-neo/");
+  const isPluginInstallDir = norm.endsWith("/plugins/neon-fast") || norm.includes("/plugins/neon-fast/");
   const hasGit = await pathExists(path2.join(resolved, ".git"));
   if (hasGit) {
     const statusRes = await execBinaryAsync("git", ["status", "--porcelain"], {
@@ -987,7 +987,7 @@ async function fetchLatestRemoteVersion(opts) {
   const slug = extractGithubSlug(safeRepoUrl);
   const ghHeaders = {
     Accept: "application/vnd.github+json",
-    "User-Agent": "agy-fast-neo-updater"
+    "User-Agent": "neon-fast-updater"
   };
   let gitUnavailableOrFailed = false;
   if (opts.channel === "release") {
@@ -1165,12 +1165,12 @@ async function verifyStagedPlugin(stagingDir) {
   const manifest = await readJsonFile(
     path2.join(stagingDir, "plugin.json")
   );
-  if (!manifest || manifest.name !== "agy-fast-neo" || typeof manifest.version !== "string" || !parseSemver(manifest.version)) {
+  if (!manifest || manifest.name !== "neon-fast" || typeof manifest.version !== "string" || !parseSemver(manifest.version)) {
     return { ok: false, version: "0.0.0", reason: "Invalid staged plugin.json manifest" };
   }
   const mcpPath = path2.join(stagingDir, "dist", "mcp-server.mjs");
   const cleanMcpEnv = { ...process.env };
-  delete cleanMcpEnv.AGY_FAST_NEO_TOOLS;
+  delete cleanMcpEnv.NEON_FAST_TOOLS;
   delete cleanMcpEnv.AGY_FAST_TOOLS;
   const smokeOk = await new Promise((resolve) => {
     const child = spawn2(process.execPath, [mcpPath], {
@@ -1424,7 +1424,7 @@ async function runPluginUpdate(opts) {
         compareUrl,
         publishedAt: remote.publishedAt,
         installKind,
-        message: `agy-fast-neo v${currentVersion} is already up to date.`
+        message: `neon-fast v${currentVersion} is already up to date.`
       };
     }
     const isSkippedInBackground = Boolean(
@@ -1606,7 +1606,7 @@ async function runPluginUpdate(opts) {
         checksumVerified,
         publishedAt: remote.publishedAt,
         installKind,
-        message: `agy-fast-neo v${currentVersion} is already up to date.`
+        message: `neon-fast v${currentVersion} is already up to date.`
       };
     }
     if (installKind === "git-clone") {
@@ -1668,7 +1668,7 @@ async function runPluginUpdate(opts) {
       checksumVerified,
       publishedAt: remote.publishedAt,
       installKind,
-      message: `Updated agy-fast-neo v${currentVersion} -> v${stagedCheck.version} (${installKind}${checksumVerified ? ", SHA-256 verified" : ""}).`
+      message: `Updated neon-fast v${currentVersion} -> v${stagedCheck.version} (${installKind}${checksumVerified ? ", SHA-256 verified" : ""}).`
     };
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err);
@@ -1770,7 +1770,7 @@ async function main() {
     await clearSkippedVersion(process.env, opts.pluginDir);
     const res = {
       status: "cleared-skip",
-      message: "Cleared skipped agy-fast-neo version preference."
+      message: "Cleared skipped neon-fast version preference."
     };
     process.stdout.write(
       opts.json ? `${JSON.stringify(res, null, 2)}
@@ -1788,7 +1788,7 @@ async function main() {
     const res = {
       status: "skipped-version",
       skippedVersion: version,
-      message: `Skipped agy-fast-neo v${version}. You will be notified again when a newer release is published.`
+      message: `Skipped neon-fast v${version}. You will be notified again when a newer release is published.`
     };
     process.stdout.write(
       opts.json ? `${JSON.stringify(res, null, 2)}
