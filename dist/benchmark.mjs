@@ -868,9 +868,9 @@ function parseAgyFastCliSegment(seg) {
     } else {
       return null;
     }
-  } else if (binBase === "agy-fast-neo-mcp" || binBase === "agy-fast-mcp") {
+  } else if (binBase === "agy-fast-neo-mcp" || binBase === "agy-fast-mcp" || binBase === "neon-fast-mcp") {
     cliFlagIdx = idx + 1;
-  } else if ((binBase === "agy-fast-neo" || binBase === "agy-fast") && tokens[idx + 1]?.value === "mcp") {
+  } else if ((binBase === "agy-fast-neo" || binBase === "agy-fast" || binBase === "neon-fast") && tokens[idx + 1]?.value === "mcp") {
     cliFlagIdx = idx + 2;
   } else {
     return null;
@@ -896,6 +896,7 @@ function extractAgyFastCliInvocation(cmd) {
 function extractAgyFastCliToolName(cmd) {
   return extractAgyFastCliInvocation(cmd)?.tool ?? null;
 }
+var NEO_PLUGIN_FLAVOR_RE = /agy-fast-neo|neon[_-]?fast/i;
 function extractAgyFastToolName(call) {
   const name = call.name ?? "";
   if (name === "call_mcp_tool") {
@@ -906,7 +907,7 @@ function extractAgyFastToolName(call) {
     const toolName = unwrapJsonString(
       callArgs?.ToolName ?? callArgs?.toolName ?? callArgs?.tool_name ?? ""
     );
-    const isFastServer = !serverName || /(?:^|[_:/-])fast$/i.test(serverName) || /agy-fast/i.test(serverName);
+    const isFastServer = !serverName || /(?:^|[_:/-])fast$/i.test(serverName) || /agy-fast/i.test(serverName) || NEO_PLUGIN_FLAVOR_RE.test(serverName);
     const m2 = isFastServer ? AGY_FAST_TOOL_RE.exec(toolName) : null;
     return m2?.[1] ?? null;
   }
@@ -918,7 +919,7 @@ function extractAgyFastToolName(call) {
 }
 function extractAgyFastPluginFlavor(call, cliRawCmd) {
   if (cliRawCmd) {
-    return /agy-fast-neo/i.test(cliRawCmd) ? "neo" : "legacy";
+    return NEO_PLUGIN_FLAVOR_RE.test(cliRawCmd) ? "neo" : "legacy";
   }
   const name = call.name ?? "";
   if (name === "call_mcp_tool") {
@@ -926,9 +927,9 @@ function extractAgyFastPluginFlavor(call, cliRawCmd) {
     const serverName = unwrapJsonString(
       callArgs?.ServerName ?? callArgs?.serverName ?? callArgs?.server_name ?? ""
     );
-    return /agy-fast-neo/i.test(serverName) ? "neo" : "legacy";
+    return NEO_PLUGIN_FLAVOR_RE.test(serverName) ? "neo" : "legacy";
   }
-  return /agy-fast-neo/i.test(name) ? "neo" : "legacy";
+  return NEO_PLUGIN_FLAVOR_RE.test(name) ? "neo" : "legacy";
 }
 function sessionHasStartupSnapshot(steps) {
   const identitySteps = fullSessionStepsMap.get(steps) ?? steps;

@@ -28,7 +28,7 @@ node "<plugin>/dist/mcp-server.mjs" --cli check --compact "npm run typecheck" "n
 
 (`edit` also accepts `--json '<payload>'` and `--stdin <<'EOF'`.)
 
-## Lazy `call_mcp_tool` Quick Schemas (`ServerName: "agy-fast-neo_fast"`)
+## Lazy `call_mcp_tool` Quick Schemas (use active `*_fast` `ServerName` from `<mcp_servers>`, e.g. `agy-fast-neo_fast` / `Neon_Fast_fast`)
 
 Call `call_mcp_tool` directly without extra discovery turns (full cached schemas and `instructions.md` also live in `<appDataDir>/mcp/agy-fast-neo_fast/`):
 - `read_slices`: `{ cwd?, outlines?: string[], slices?: [{ path, ranges: [[startLine, endLine]] }], lineRanges?: ["path:s-e,s2-e2"], maxChars?: 1000..8800 }` (`outlines` <=40; `slices`/`lineRanges` <=30; prefer `read_file` for >150 known lines)

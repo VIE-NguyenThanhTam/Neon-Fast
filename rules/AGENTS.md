@@ -1,6 +1,6 @@
 # Neon Fast Tool Routing
 
-Built-in `read_file` is locally allowlisted (~7ms, 46 KB / 800 lines, 0 cloud checks); mutating tools, shell commands, and MCP tools run serial cloud reviews (~1.1–1.5s). Batch N ops into 1 `agy-fast-neo_fast` call to cut turns and reviews to `1/N`.
+Built-in `read_file` is locally allowlisted (~7ms, 46 KB / 800 lines, 0 cloud checks); mutating tools, shell commands, and MCP tools run serial cloud reviews (~1.1–1.5s). Batch N ops into 1 `Neon Fast` MCP call (`*_fast`) to cut turns and reviews to `1/N`.
 
 | Task | Preferred Tool |
 | :--- | :--- |
