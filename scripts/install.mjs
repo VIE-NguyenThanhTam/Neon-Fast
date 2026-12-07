@@ -71,6 +71,41 @@ const OPTIONAL_DOC_FILES = [
   "docs/SAFETY_MONITOR_ANALYSIS.md",
 ];
 
+const OPTIONAL_NATIVE_FILES = [
+  process.platform === "win32" ? "bin/neon-fast-rs.exe" : "bin/neon-fast-rs",
+];
+
+function buildPosixNativeHooksJson() {
+  const mkCmd = (subCmd, jsFile) =>
+    `sh -c 'for d in "$PLUGIN_ROOT" "$AGY_PLUGIN_ROOT" "\${GEMINI_HOME:+$GEMINI_HOME/config/plugins/neon-fast}" "\${HOME:+$HOME/.gemini/config/plugins/neon-fast}" ".agents/plugins/neon-fast" "."; do [ -n "$d" ] && [ -f "$d/plugin.json" ] || continue; if [ -x "$d/bin/neon-fast-rs" ]; then exec "$d/bin/neon-fast-rs" hook ${subCmd}; fi; if [ -f "$d/dist/${jsFile}" ]; then exec node "$d/dist/${jsFile}"; fi; done; printf "{}\\n"'`;
+  return (
+    JSON.stringify(
+      {
+        "neon-fast-snapshot": {
+          SessionStart: [
+            {
+              type: "command",
+              command: mkCmd("session-start", "session-start.mjs"),
+              timeout: 5,
+            },
+          ],
+        },
+        "neon-fast-context-guard": {
+          PreInvocation: [
+            {
+              type: "command",
+              command: mkCmd("pre-invocation", "pre-invocation.mjs"),
+              timeout: 3,
+            },
+          ],
+        },
+      },
+      null,
+      2,
+    ) + "\n"
+  );
+}
+
 function getHomeDir() {
   if (process.platform === "win32") {
     const driveHome =
@@ -1443,11 +1478,24 @@ async function copyRuntimeFiles(srcRoot, dstRoot) {
       toCopy.push(opt);
     }
   }
+  let copiedNative = false;
+  for (const nat of OPTIONAL_NATIVE_FILES) {
+    if (await pathExists(path.join(srcRoot, nat))) {
+      toCopy.push(nat);
+      copiedNative = true;
+    }
+  }
   for (const rel of toCopy) {
     const src = path.join(srcRoot, rel);
     const dst = path.join(dstRoot, rel);
     await fs.mkdir(path.dirname(dst), { recursive: true });
     await fs.copyFile(src, dst);
+    if (process.platform !== "win32" && OPTIONAL_NATIVE_FILES.includes(rel)) {
+      await fs.chmod(dst, 0o755);
+    }
+  }
+  if (copiedNative && process.platform !== "win32") {
+    await fs.writeFile(path.join(dstRoot, "hooks.json"), buildPosixNativeHooksJson(), "utf8");
   }
 }
 
@@ -1475,6 +1523,13 @@ async function syncRuntimeFilesAtomically(srcRoot, dstRoot) {
       toCopy.push(opt);
     }
   }
+  let copiedNative = false;
+  for (const nat of OPTIONAL_NATIVE_FILES) {
+    if (await pathExists(path.join(srcRoot, nat))) {
+      toCopy.push(nat);
+      copiedNative = true;
+    }
+  }
   toCopy.push("plugin.json");
 
   let seq = 0;
@@ -1485,6 +1540,9 @@ async function syncRuntimeFilesAtomically(srcRoot, dstRoot) {
     const tmp = `${dst}.agy-tmp.${process.pid}.${seq++}`;
     try {
       await fs.copyFile(src, tmp);
+      if (process.platform !== "win32" && OPTIONAL_NATIVE_FILES.includes(rel)) {
+        await fs.chmod(tmp, 0o755);
+      }
     } catch (err) {
       await fs.rm(tmp, { force: true }).catch(() => {});
       throw err;
@@ -1494,10 +1552,19 @@ async function syncRuntimeFilesAtomically(srcRoot, dstRoot) {
     } catch {
       try {
         await fs.copyFile(tmp, dst);
+        if (process.platform !== "win32" && OPTIONAL_NATIVE_FILES.includes(rel)) {
+          await fs.chmod(dst, 0o755);
+        }
       } finally {
         await fs.rm(tmp, { force: true }).catch(() => {});
       }
     }
+  }
+  if (copiedNative && process.platform !== "win32") {
+    const hooksDst = path.join(dstRoot, "hooks.json");
+    const hooksTmp = `${hooksDst}.agy-tmp.${process.pid}.${seq++}`;
+    await fs.writeFile(hooksTmp, buildPosixNativeHooksJson(), "utf8");
+    await fs.rename(hooksTmp, hooksDst);
   }
 }
 
@@ -2288,6 +2355,12 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
   const mcpPath = path.join(targetDir, "dist", "mcp-server.mjs");
   const hookPath = path.join(targetDir, "dist", "session-start.mjs");
   const preInvPath = path.join(targetDir, "dist", "pre-invocation.mjs");
+  const nativeBinName = process.platform === "win32" ? "neon-fast-rs.exe" : "neon-fast-rs";
+  const nativeBinPath = path.join(targetDir, "bin", nativeBinName);
+  const hasNativeRust = await pathExists(nativeBinPath);
+  const nativeBinSizeKb = hasNativeRust
+    ? ((await fs.stat(nativeBinPath)).size / 1024).toFixed(1)
+    : null;
   const mcpCheck = await verifyMcpServerLive(mcpPath);
   const hookCheck = await verifySessionStartLive(hookPath, targetDir);
   const preInvCheck = await verifyPreInvocationLive(preInvPath);
@@ -2296,6 +2369,7 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
   report.hookLatencyMs = hookCheck.durationMs;
   report.hookBytes = hookCheck.bytes;
   report.preInvocation = preInvCheck;
+  report.nativeRust = hasNativeRust ? { active: true, sizeKb: nativeBinSizeKb } : { active: false };
 
   if (hasAgy) {
     const valRes = spawnCliSync("agy", ["plugin", "validate", "--strict", targetDir], {
@@ -2534,6 +2608,9 @@ async function runDoctor(targetDir, quiet = false, doctorOpts = {}) {
     );
     console.log(
       `  - PreInvocation: ${preInvCheck.ok ? "OK" : `FAILED (${preInvCheck.reason || "error"})`} (${preInvCheck.durationMs}ms)`,
+    );
+    console.log(
+      `  - Native Rust : ${hasNativeRust ? `active (${nativeBinSizeKb} KB, bin/${nativeBinName})` : "inactive (Node fallback)"}`,
     );
     const availCmp = updaterState.availableVersion
       ? compareSemverSimple(updaterState.availableVersion, installedVersion)
@@ -3444,7 +3521,7 @@ function renderGenericRulesTemplate(selectedTools, mcpEntryPosix) {
   }
   if (enabled.has("run_checks")) {
     rows.push(
-      "| Run >=2 independent non-interactive shell commands concurrently | `run_checks` | Default `compact`; shared 150s budget |",
+      "| Run >=2 cmds concurrently OR 1 non-interactive cmd >8s or >10 KB | `run_checks` | Default `compact`, `<=45s` (<60s TTL); 150s max |",
     );
   }
 
@@ -3473,7 +3550,7 @@ function renderGenericRulesTemplate(selectedTools, mcpEntryPosix) {
   }
   if (enabled.has("run_checks")) {
     bullets.push(
-      "- **Use `run_checks` for >=2 commands**: Keep single lightweight commands in the native shell (or use `run_checks` when 1 command emits >10 KB noisy logs); default to `outputMode: \"compact\"` (use `\"full\"` only when passing stdout is needed) and stay within the shared `150`s MCP budget.",
+      "- **Use `run_checks` for >=2 commands or any `>8s` / `>10 KB` non-interactive command**: Keep ONLY instant `<8s` commands on `run_command` (commands `>10s` background on `run_command`, and async `[Message]` wakeups wipe `Hydrogen` KV cache back to `~18K`/`0`). Default to `outputMode: \"compact\"` and `<=45s` (`timeoutSec=45`, `150`s max budget); use `\"full\"` only when exit-0 stdout is required.",
     );
   }
   if (enabled.has("batch_search") || enabled.has("apply_edits") || enabled.has("run_checks")) {

@@ -7,6 +7,7 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 var DEFAULT_CONTEXT_WINDOW = 512e3;
+var DEFAULT_PLAN_WARN_TOKENS = 45e3;
 var DEFAULT_WARN_TOKENS = 28e4;
 var DEFAULT_CRIT_TOKENS = 41e4;
 var TAIL_READ_BYTES = 65536;
@@ -40,6 +41,12 @@ function resolveContextGuardConfig(env = process.env) {
     ),
     DEFAULT_CONTEXT_WINDOW
   );
+  const planWarnRaw = readEnvNeoFirst(
+    env,
+    "NEON_FAST_PLAN_WARN_TOKENS",
+    "AGY_FAST_PLAN_WARN_TOKENS"
+  );
+  const planWarnTokens = planWarnRaw && ["0", "off", "false", "no", "disabled"].includes(planWarnRaw.toLowerCase()) ? 0 : parsePositiveIntEnv(planWarnRaw, DEFAULT_PLAN_WARN_TOKENS);
   const warnTokens = parsePositiveIntEnv(
     readEnvNeoFirst(
       env,
@@ -59,7 +66,10 @@ function resolveContextGuardConfig(env = process.env) {
       DEFAULT_CRIT_TOKENS
     )
   );
-  return { enabled, windowTokens, warnTokens, critTokens };
+  return { enabled, windowTokens, planWarnTokens, warnTokens, critTokens };
+}
+function isOrchestratorModePayload(modelName) {
+  return /^(?:auto|.*orchestrator.*)$/i.test(modelName.trim());
 }
 function isExecutorModel(modelName) {
   return /hydrogen|sonnet|neon[-_\s]?low\b/i.test(modelName);
@@ -81,10 +91,21 @@ function extractToolCallNames(toolCalls) {
   }
   return names;
 }
+var MUTATING_TOOL_NAMES = /* @__PURE__ */ new Set([
+  "edit_file",
+  "write_file",
+  "apply_edits",
+  "exit_plan_mode",
+  "mcp_neon-fast_fast_apply_edits",
+  "mcp_agy-fast-neo_fast_apply_edits",
+  "mcp_agy-fast_fast_apply_edits"
+]);
 function parseTailText(text) {
   const lines = text.split("\n");
   let latestCtxTokens = 0;
   let sawPlanSwitch = false;
+  let hasExitedPlanMode = false;
+  let hasMutatingTool = false;
   let sawHydrogen = false;
   let sawPlannerModel = false;
   let planState = "none";
@@ -92,9 +113,6 @@ function parseTailText(text) {
   for (let i = lines.length - 1; i >= 0; i--) {
     const raw = lines[i]?.trim();
     if (!raw) continue;
-    if (!sawPlanSwitch && (raw.includes("exit_plan_mode") || PLAN_REVIEW_RE.test(raw) || raw.includes("Plan mode is off: this turn runs on the execution model"))) {
-      sawPlanSwitch = true;
-    }
     let step;
     try {
       step = JSON.parse(raw);
@@ -112,6 +130,7 @@ function parseTailText(text) {
       const c = typeof step.content === "string" ? step.content : "";
       if (c.includes("Plan mode is off: this turn runs on the execution model")) {
         sawPlanSwitch = true;
+        hasExitedPlanMode = true;
         if (planState === "none") {
           planState = "exec_mode";
         }
@@ -132,12 +151,17 @@ function parseTailText(text) {
         }
         if (isExecutorModel(model)) {
           sawHydrogen = true;
+          hasExitedPlanMode = true;
         } else if (isExplicitPlannerModel(model)) {
           sawPlannerModel = true;
         }
       }
+      if (toolNames.some((n) => MUTATING_TOOL_NAMES.has(n))) {
+        hasMutatingTool = true;
+      }
       if (toolNames.includes("exit_plan_mode")) {
         sawPlanSwitch = true;
+        hasExitedPlanMode = true;
         if (planState === "none") {
           planState = "exec_mode";
         }
@@ -174,6 +198,8 @@ function parseTailText(text) {
   return {
     latestCtxTokens,
     isOrchestratorSession: sawPlanSwitch || sawHydrogen && sawPlannerModel,
+    hasExitedPlanMode,
+    hasMutatingTool,
     planState,
     lastModel,
     inferredNextRole
@@ -197,24 +223,72 @@ async function readTailChunk(handle, fileSize, maxBytes) {
 async function probeHeadForOrchestrator(handle, fileSize) {
   try {
     const readSize = Math.min(fileSize, HEAD_PROBE_BYTES);
-    if (readSize <= 0) return false;
+    if (readSize <= 0) {
+      return { isOrchestrator: false, hasExitedPlanMode: false, hasMutatingTool: false };
+    }
     const buf = Buffer.allocUnsafe(readSize);
     const { bytesRead } = await handle.read(buf, 0, readSize, 0);
     const text = buf.subarray(0, bytesRead).toString("utf8");
-    if (text.includes("exit_plan_mode") || text.includes("Plan mode is off: this turn runs on the execution model") || PLAN_REVIEW_RE.test(text) || text.includes("Plan mode is on: this turn runs on the planning model")) {
-      return true;
+    let sawSwitch = false;
+    let hasExitedPlanMode = false;
+    let hasMutatingTool = false;
+    let hasPlanner = false;
+    let hasExecutor = false;
+    for (const raw of text.split("\n")) {
+      const trimmed = raw.trim();
+      if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) continue;
+      let step;
+      try {
+        step = JSON.parse(trimmed);
+      } catch {
+        continue;
+      }
+      const stepType = typeof step.type === "string" ? step.type : "";
+      if (stepType === "SYSTEM_MESSAGE") {
+        const c = typeof step.content === "string" ? step.content : "";
+        if (c.includes("Plan mode is off: this turn runs on the execution model")) {
+          sawSwitch = true;
+          hasExitedPlanMode = true;
+        } else if (PLAN_REVIEW_RE.test(c) || c.includes("Plan mode is on: this turn runs on the planning model")) {
+          sawSwitch = true;
+        }
+      } else if (stepType === "PLANNER_RESPONSE") {
+        const model = typeof step.model === "string" ? step.model.toLowerCase() : "";
+        if (model) {
+          if (isExecutorModel(model)) {
+            hasExecutor = true;
+            hasExitedPlanMode = true;
+          } else if (isExplicitPlannerModel(model)) {
+            hasPlanner = true;
+          }
+        }
+        const toolNames = extractToolCallNames(step.tool_calls);
+        if (toolNames.some((n) => MUTATING_TOOL_NAMES.has(n))) {
+          hasMutatingTool = true;
+        }
+        if (toolNames.includes("exit_plan_mode")) {
+          sawSwitch = true;
+          hasExitedPlanMode = true;
+        } else if (toolNames.includes("enter_plan_mode")) {
+          sawSwitch = true;
+        }
+      }
     }
-    const hasPlanner = text.includes("gemini-4-neon") || text.includes("gemini-4-carbon") || text.includes("opus");
-    const hasExecutor = text.includes("gemini-4-hydrogen") || text.includes("sonnet") || /gemini-4-neon[-_\s]?low\b/i.test(text);
-    return hasPlanner && hasExecutor;
+    return {
+      isOrchestrator: sawSwitch || hasPlanner && hasExecutor,
+      hasExitedPlanMode,
+      hasMutatingTool
+    };
   } catch {
-    return false;
+    return { isOrchestrator: false, hasExitedPlanMode: false, hasMutatingTool: false };
   }
 }
 function emptyTailInfo() {
   return {
     latestCtxTokens: 0,
     isOrchestratorSession: false,
+    hasExitedPlanMode: false,
+    hasMutatingTool: false,
     planState: "none",
     lastModel: "",
     inferredNextRole: "unknown"
@@ -244,10 +318,11 @@ async function inspectTranscriptTail(transcriptPath, maxTailBytes = TAIL_READ_BY
         info = parseTailText(expandedText);
       }
     }
-    if (!info.isOrchestratorSession && info.latestCtxTokens >= 1e5 && st.size > readSize) {
-      if (await probeHeadForOrchestrator(handle, st.size)) {
-        info.isOrchestratorSession = true;
-      }
+    if (st.size > readSize && (!info.isOrchestratorSession || !info.hasExitedPlanMode || !info.hasMutatingTool)) {
+      const head = await probeHeadForOrchestrator(handle, st.size);
+      if (head.isOrchestrator) info.isOrchestratorSession = true;
+      if (head.hasExitedPlanMode) info.hasExitedPlanMode = true;
+      if (head.hasMutatingTool) info.hasMutatingTool = true;
     }
     return info;
   } catch {
@@ -274,12 +349,29 @@ async function readState(statePath) {
     );
     const lastTier = parsed.lastTier === 1 || parsed.lastTier === 2 ? parsed.lastTier : 0;
     const lastCtx = typeof parsed.lastCtx === "number" && Number.isFinite(parsed.lastCtx) ? parsed.lastCtx : 0;
+    const planBudgetWarned = parsed.planBudgetWarned === true;
     const isOrchestrator = parsed.isOrchestrator === true;
+    const hasExitedPlanMode = parsed.hasExitedPlanMode === true;
     const lastPlanState = parsed.lastPlanState === "plan_mode" || parsed.lastPlanState === "exec_mode" ? parsed.lastPlanState : void 0;
     const updatedAt = typeof parsed.updatedAt === "number" && Number.isFinite(parsed.updatedAt) ? parsed.updatedAt : 0;
-    return { lastTier, lastCtx, isOrchestrator, lastPlanState, updatedAt };
+    return {
+      lastTier,
+      lastCtx,
+      planBudgetWarned,
+      isOrchestrator,
+      hasExitedPlanMode,
+      lastPlanState,
+      updatedAt
+    };
   } catch {
-    return { lastTier: 0, lastCtx: 0, isOrchestrator: false, updatedAt: 0 };
+    return {
+      lastTier: 0,
+      lastCtx: 0,
+      planBudgetWarned: false,
+      isOrchestrator: false,
+      hasExitedPlanMode: false,
+      updatedAt: 0
+    };
   }
 }
 async function pruneOldStateFiles(dirPath) {
@@ -346,13 +438,16 @@ async function evaluateContextGuard(payload, options = {}) {
   const statePath = path.join(stateDir, `${keyHash}.json`);
   const state = await readState(statePath);
   const isOrchestrator = Boolean(state.isOrchestrator || tail.isOrchestratorSession);
+  const hasExitedPlanMode = Boolean(state.hasExitedPlanMode || tail.hasExitedPlanMode);
   const effectivePlanState = tail.planState !== "none" ? tail.planState : state.lastPlanState ?? "none";
   const nextPersistedPlanState = tail.planState !== "none" ? tail.planState : state.lastPlanState;
-  if (isOrchestrator && (!state.isOrchestrator || tail.planState !== "none" && tail.planState !== state.lastPlanState)) {
+  if (isOrchestrator && !state.isOrchestrator || hasExitedPlanMode && !state.hasExitedPlanMode || isOrchestrator && tail.planState !== "none" && tail.planState !== state.lastPlanState) {
     await writeState(stateDir, statePath, {
       lastTier: state.lastTier,
       lastCtx: Math.max(state.lastCtx, tail.latestCtxTokens),
-      isOrchestrator: true,
+      ...state.planBudgetWarned ? { planBudgetWarned: true } : {},
+      ...isOrchestrator ? { isOrchestrator: true } : {},
+      ...hasExitedPlanMode ? { hasExitedPlanMode: true } : {},
       ...nextPersistedPlanState ? { lastPlanState: nextPersistedPlanState } : {},
       updatedAt: Date.now()
     }).catch(() => {
@@ -372,10 +467,13 @@ async function evaluateContextGuard(payload, options = {}) {
   if (state.lastCtx >= 15e4 && tail.latestCtxTokens < state.lastCtx * 0.65 && tail.latestCtxTokens < cfg.warnTokens * 0.85) {
     state.lastTier = 0;
     state.lastCtx = tail.latestCtxTokens;
+    state.planBudgetWarned = true;
     await writeState(stateDir, statePath, {
       lastTier: 0,
       lastCtx: tail.latestCtxTokens,
+      planBudgetWarned: true,
       isOrchestrator,
+      ...hasExitedPlanMode ? { hasExitedPlanMode: true } : {},
       ...nextPersistedPlanState ? { lastPlanState: nextPersistedPlanState } : {},
       updatedAt: Date.now()
     }).catch(() => {
@@ -392,13 +490,22 @@ async function evaluateContextGuard(payload, options = {}) {
   } else if (tail.latestCtxTokens >= cfg.warnTokens && state.lastTier < 1) {
     selectedTier = 1;
     message = isOrchestrator ? `[neon-fast context] ${ctxK}K/${winK}K (${pct}%). Finish the current milestone cleanly; since Plan mode is read-only, include writing .agents/handoff.md (<=80 lines) as the final Executor step via exit_plan_mode for a fresh thread instead of auto-compacting.` : `[neon-fast context] ${ctxK}K/${winK}K (${pct}%). Finish the current milestone cleanly and end with .agents/handoff.md (<=80 lines) for a fresh thread instead of auto-compacting.`;
+  } else if (cfg.planWarnTokens > 0 && !hasExitedPlanMode && !state.planBudgetWarned && !tail.hasMutatingTool && effectivePlanState !== "exec_mode" && !isExecutorModel(tail.lastModel) && !isExecutorModel(modelName) && tail.latestCtxTokens >= cfg.planWarnTokens && tail.latestCtxTokens < 2e5 && (isOrchestratorModePayload(modelName) || isExplicitPlannerModel(modelName) || isExplicitPlannerModel(tail.lastModel))) {
+    selectedTier = 0;
+    message = `[neon-fast cache] Initial Plan Mode reached ${ctxK}K tokens before first exit_plan_mode \u2014 Executor will start cold at cache=0 (20x uncached cost) and re-prefill every token here. Use quick_outline/batch_search or a research subagent for any remaining discovery, and hand off a complete 1-pass plan via exit_plan_mode soon.`;
   } else {
     return null;
   }
+  const nextLastTier = selectedTier === 0 ? state.lastTier : selectedTier;
+  const nextPlanBudgetWarned = Boolean(
+    state.planBudgetWarned || selectedTier === 0 || selectedTier >= 1
+  );
   await writeState(stateDir, statePath, {
-    lastTier: selectedTier,
+    lastTier: nextLastTier,
     lastCtx: tail.latestCtxTokens,
+    ...nextPlanBudgetWarned ? { planBudgetWarned: true } : {},
     isOrchestrator,
+    ...hasExitedPlanMode ? { hasExitedPlanMode: true } : {},
     ...nextPersistedPlanState ? { lastPlanState: nextPersistedPlanState } : {},
     updatedAt: Date.now()
   }).catch(() => {

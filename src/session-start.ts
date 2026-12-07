@@ -42,7 +42,7 @@ interface SessionStartPayload {
 }
 
 const MAX_STDIN_BYTES = 256 * 1024;
-const MAX_SNAPSHOT_BYTES = 1500;
+const MAX_SNAPSHOT_BYTES = 1150;
 
 async function readStdin(timeoutMs = 1500): Promise<string> {
   return new Promise<string>((resolve) => {

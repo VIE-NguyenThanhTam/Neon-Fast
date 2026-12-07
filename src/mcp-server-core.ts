@@ -25,7 +25,7 @@ import {
   isFullAbsolutePath,
 } from "./utils/session-workspace.js";
 
-const SERVER_VERSION = "1.0.0";
+const SERVER_VERSION = "1.0.1";
 const DEFAULT_PLUGIN_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "..",
@@ -737,7 +737,7 @@ export function createAgyFastServer(
     applySchemaCompat({
       name: "batch_search",
       description:
-        "Parallel search: text, regex, fuzzy, glob (*/{a,b}, no |), read-only git. path rel/abs; glob filters text/regex; fileType lang/ext; multiline spans lines. Def: content, caseSensitive=true, contextLines=0..10(0), maxResults=40(<=200), sortBy=path, maxChars=8500 (8800B max); abs cwd if no roots/list.",
+        "Batch <=20 queries (clear 2K cache cliff): text, regex, fuzzy, glob (*/{a,b}, no |), read-only git. path rel/abs; glob/fileType filter; multiline. Def: content, caseSensitive=true, contextLines=0..10(0), maxResults=40(<=200), sortBy=path, maxChars=8500 (8800B); abs cwd if no roots.",
       inputSchema: {
         type: "object",
         properties: {
@@ -884,7 +884,7 @@ export function createAgyFastServer(
     applySchemaCompat({
       name: "run_checks",
       description:
-        `Batch >=2 independent non-interactive shell cmds concurrently (1 lightweight cmd -> run_command). Omit outputMode (defaults compact: 1-line pass summary + failures); pass "full" ONLY when exit-0 stdout is needed. Def: concurrency=4 (1..8), timeoutSec=60, maxChars=8000 (8800B max). Shared ${MCP_CALL_BUDGET_SEC}s budget (agy drops 180s). command.cwd overrides; name labels. Abs cwd if no roots/list.`,
+        `Run >=2 cmds OR 1 >8s/>10KB cmd (avoids >10s run_command ~19K KV collapse; <8s -> run_command). Omit outputMode (compact: 1-line pass summary + failures); "full" ONLY if exit-0 stdout needed. Def: concurrency=4, timeoutSec=45 (<60s TTL), maxChars=8000, <=${MCP_CALL_BUDGET_SEC}s. Abs cwd if no roots.`,
       inputSchema: {
         type: "object",
         properties: {
@@ -906,7 +906,7 @@ export function createAgyFastServer(
             },
           },
           concurrency: { type: "integer", minimum: 1, maximum: 8, default: 4 },
-          timeoutSec: { type: "integer", minimum: 1, maximum: MCP_CALL_BUDGET_SEC, default: 60 },
+          timeoutSec: { type: "integer", minimum: 1, maximum: MCP_CALL_BUDGET_SEC, default: 45 },
           outputMode: { type: "string", enum: ["compact", "full"], default: "compact" },
           maxChars: { type: "integer", minimum: 500, maximum: 8800, default: 8000 },
         },

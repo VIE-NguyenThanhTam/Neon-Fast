@@ -2155,7 +2155,7 @@ function spawnBackgroundUpdateCheck(pluginDir, env = process.env) {
 
 // src/session-start.ts
 var MAX_STDIN_BYTES = 256 * 1024;
-var MAX_SNAPSHOT_BYTES = 1500;
+var MAX_SNAPSHOT_BYTES = 1150;
 async function readStdin(timeoutMs = 1500) {
   return new Promise((resolve) => {
     const chunks = [];

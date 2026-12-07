@@ -6,3 +6,5 @@ coverage/
 rules/*.local.md
 .agents/plugins/
 .agents/handoff.md
+rust/target/
+bin/

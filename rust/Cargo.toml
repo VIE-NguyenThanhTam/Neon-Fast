@@ -1,0 +1,15 @@
+[package]
+name = "neon-fast-rs"
+version = "1.0.1"
+edition = "2021"
+description = "Zero-dependency native Rust hook, transcript benchmark, and symbol outline engine for neon-fast"
+
+[[bin]]
+name = "neon-fast-rs"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

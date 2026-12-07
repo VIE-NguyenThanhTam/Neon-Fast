@@ -17,6 +17,14 @@ In Google Antigravity, Gemini 4 Neon runs with a **512K-token** context window (
 - **Read-only side lookup (suggest App `Side Question` or `/btw <question>`)**: Answers workspace-aware side questions without adding to main history (Antigravity App `v2.32+` supports multi-turn `Side Question` tabs and `v2.33+` `Insert into main conversation`). Caveats: read-only is a model-level instruction (not a sandbox lock); on CLI, `/btw` has no follow-ups, auto-denies tools requiring approval, and is unavailable in headless `-p` or Remote Agents.
 - **Dead-end rollback (suggest App `Undo` or CLI `/rewind`)**: Reverts failed turns cleanly instead of carrying broken error traces. Antigravity App `Undo` offers an optional `Revert file changes` checkbox; warning: **CLI `/rewind` (`/undo`) always reverts both conversation history AND file changes on disk**.
 
+## Orchestrator >=95% Cache Hit Rate Rules
+
+Per Google Antigravity's benchmarks (`antigravity.google/blog/autonomous-codebase-optimization-with-teamwork/`), uncached input costs **20x** more than cached reads (`$1.50` vs `$0.075` per 1M tokens on Hydrogen). Protect KV prefix reuse across both trajectories:
+1. **Keep initial Plan Mode `<=35–40K` (`<=4` turns) before first `exit_plan_mode`**: `Hydrogen` starts cold at `cache=0` (`20x` uncached cost) and re-prefills every token loaded during initial planning (`PreInvocation` fires `[neon-fast cache]` once at `45K` as a safety rail). Use `quick_outline`/`batch_search` or `research` subagents before `read_file`.
+2. **Clear the `2,048`-token serving floor**: Every Gemini 4 cached turn leaves `>=2,049` uncached tokens (`delta < 2,048` drops `2,049` from cache). Batch cohesive ops (`~2–5K` new tokens) and return from `[plan review]` in `<60s` (`100%` KV cache retention vs expiry past `60s`).
+3. **Never background `run_command` (`>8s`) or `invoke_subagent` on `Hydrogen`**: Async `[Message]` task wakeups collapse `Hydrogen`'s cache back to `~19K` (`0%` on conversation turns) vs `97.9%` retention on synchronous `run_checks` (`<=45s`).
+4. **Same-Model Collapse (`v2.36.0+`) for multi-round visual/interactive loops**: Setting `Gemini 4 Neon` + `Gemini 4 Neon` at identical thinking level in `Settings > Models > Orchestrator Settings` runs a single trajectory with zero hand-off cache misses.
+
 ## Compact `.agents/handoff.md` Template (<=80 lines)
 
 ```markdown

@@ -851,4 +851,198 @@ describe("PreInvocation context guard", () => {
     assert.equal(withOutputEval.ctxTokens, 280_500);
     assert.match(withOutputEval.message, /\[neon-fast context\] 281K\/512K \(55%\)/);
   });
+
+  it("fires initial Plan-Mode 45K cache guard once on auto or resolved Neon planner before exit_plan_mode, ignores raw exit_plan_mode text, and stays silent after mutating tools or exit", async () => {
+    const cacheDir = path.join(tmpDir, "cache-plan-warn");
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      NEON_FAST_CACHE_DIR: cacheDir,
+    };
+
+    const planWarnPath = path.join(tmpDir, "plan-warn.jsonl");
+    await fs.writeFile(
+      planWarnPath,
+      [
+        JSON.stringify({ type: "USER_INPUT", content: "Inspect exit_plan_mode and [plan review] behavior" }),
+        JSON.stringify({
+          type: "PLANNER_RESPONSE",
+          model: "gemini-4-neon-high",
+          input_tokens: 18_000,
+          cache_read_tokens: 32_000,
+          tool_calls: [{ name: "read_file", args: {} }],
+        }),
+      ].join("\n") + "\n",
+      "utf8",
+    );
+
+    // 1. Standalone / already-mutating Neon session (has edit_file) at 50K stays silent (no false positives)
+    const standaloneEditedPath = path.join(tmpDir, "standalone-edited.jsonl");
+    await fs.writeFile(
+      standaloneEditedPath,
+      [
+        JSON.stringify({ type: "USER_INPUT", content: "Edit file" }),
+        JSON.stringify({
+          type: "PLANNER_RESPONSE",
+          model: "gemini-4-neon-high",
+          input_tokens: 18_000,
+          cache_read_tokens: 32_000,
+          tool_calls: [{ name: "edit_file", args: {} }],
+        }),
+      ].join("\n") + "\n",
+      "utf8",
+    );
+    assert.equal(
+      await evaluateContextGuard(
+        { conversationId: "conv-standalone-edited", transcriptPath: standaloneEditedPath, modelName: "gemini-4-neon-high", invocationNum: 3 },
+        { env },
+      ),
+      null,
+    );
+
+    // 1b. Resolved Neon planner model in read-only Plan Mode at 50K (even with "exit_plan_mode" in USER_INPUT) fires tier 0 once
+    const resolvedNeonEval = await evaluateContextGuard(
+      { conversationId: "conv-resolved-neon-50k", transcriptPath: planWarnPath, modelName: "gemini-4-neon-high", invocationNum: 3 },
+      { env },
+    );
+    assert.ok(resolvedNeonEval);
+    assert.equal(resolvedNeonEval.tier, 0);
+    assert.match(resolvedNeonEval.message, /\[neon-fast cache\] Initial Plan Mode reached 50K/);
+    assert.equal(
+      await evaluateContextGuard(
+        { conversationId: "conv-resolved-neon-50k", transcriptPath: planWarnPath, modelName: "gemini-4-neon-high", invocationNum: 4 },
+        { env },
+      ),
+      null,
+    );
+
+    // 2. Disabled via NEON_FAST_PLAN_WARN_TOKENS=0
+    assert.equal(
+      await evaluateContextGuard(
+        { conversationId: "conv-plan-disabled", transcriptPath: planWarnPath, modelName: "auto", invocationNum: 3 },
+        { env: { ...env, NEON_FAST_PLAN_WARN_TOKENS: "0" } },
+      ),
+      null,
+    );
+
+    // 3. Orchestrator ("auto") at 50K before exit_plan_mode fires tier 0 once
+    const planWarnEval = await evaluateContextGuard(
+      { conversationId: "conv-orch-plan-50k", transcriptPath: planWarnPath, modelName: "auto", invocationNum: 3 },
+      { env },
+    );
+    assert.ok(planWarnEval);
+    assert.equal(planWarnEval.tier, 0);
+    assert.match(planWarnEval.message, /\[neon-fast cache\] Initial Plan Mode reached 50K/);
+
+    // 4. Subsequent turn at 110K on same convId stays silent (strictly one-shot)
+    await fs.appendFile(
+      planWarnPath,
+      JSON.stringify({
+        type: "PLANNER_RESPONSE",
+        model: "gemini-4-neon-high",
+        input_tokens: 30_000,
+        cache_read_tokens: 80_000,
+      }) + "\n",
+      "utf8",
+    );
+    assert.equal(
+      await evaluateContextGuard(
+        { conversationId: "conv-orch-plan-50k", transcriptPath: planWarnPath, modelName: "auto", invocationNum: 4 },
+        { env },
+      ),
+      null,
+    );
+
+    // 5. Crossing 285K later still fires Tier 1 normally
+    await fs.appendFile(
+      planWarnPath,
+      JSON.stringify({
+        type: "PLANNER_RESPONSE",
+        model: "gemini-4-neon-high",
+        input_tokens: 15_000,
+        cache_read_tokens: 270_000,
+      }) + "\n",
+      "utf8",
+    );
+    const tier1Later = await evaluateContextGuard(
+      { conversationId: "conv-orch-plan-50k", transcriptPath: planWarnPath, modelName: "auto", invocationNum: 5 },
+      { env },
+    );
+    assert.ok(tier1Later);
+    assert.equal(tier1Later.tier, 1);
+
+    // 6. After exit_plan_mode has already occurred (hasExitedPlanMode=true) at 90K, auto stays silent
+    const postExitPath = path.join(tmpDir, "post-exit-90k.jsonl");
+    await fs.writeFile(
+      postExitPath,
+      [
+        JSON.stringify({
+          type: "PLANNER_RESPONSE",
+          model: "gemini-4-neon-high",
+          input_tokens: 40_000,
+          cache_read_tokens: 0,
+          tool_calls: [{ id: "e1", name: "exit_plan_mode", args: {} }],
+        }),
+        JSON.stringify({
+          type: "SYSTEM_MESSAGE",
+          content: "[plan review] Plan mode is on: this turn runs on the planning model.",
+        }),
+        JSON.stringify({
+          type: "PLANNER_RESPONSE",
+          model: "gemini-4-neon-high",
+          input_tokens: 10_000,
+          cache_read_tokens: 80_000,
+        }),
+      ].join("\n") + "\n",
+      "utf8",
+    );
+    assert.equal(
+      await evaluateContextGuard(
+        { conversationId: "conv-post-exit-90k", transcriptPath: postExitPath, modelName: "auto", invocationNum: 6 },
+        { env },
+      ),
+      null,
+    );
+
+    // 7. Native Rust binary hook parity (when built in bin/neon-fast-rs)
+    const rustBin = path.resolve(process.cwd(), "bin", process.platform === "win32" ? "neon-fast-rs.exe" : "neon-fast-rs");
+    const hasRust = await fs.stat(rustBin).then((s) => s.isFile()).catch(() => false);
+    if (hasRust) {
+      const rustTxPath = path.join(tmpDir, "rust-plan-50k.jsonl");
+      await fs.writeFile(
+        rustTxPath,
+        [
+          JSON.stringify({ type: "USER_INPUT", content: "Mention exit_plan_mode in prompt" }),
+          JSON.stringify({
+            type: "PLANNER_RESPONSE",
+            model: "gemini-4-neon-xhigh",
+            input_tokens: 20_000,
+            cache_read_tokens: 30_000,
+            tool_calls: [{ name: "read_file", args: {} }],
+          }),
+        ].join("\n") + "\n",
+        "utf8",
+      );
+      const rustOut = await new Promise<{ code: number | null; stdout: string }>((resolve, reject) => {
+        const child = spawn(rustBin, ["hook", "pre-invocation"], {
+          stdio: ["pipe", "pipe", "pipe"],
+          env,
+        });
+        let stdout = "";
+        child.stdout.on("data", (d) => (stdout += d.toString("utf8")));
+        child.on("error", reject);
+        child.on("close", (code) => resolve({ code, stdout }));
+        child.stdin.end(
+          JSON.stringify({
+            conversationId: "conv-rust-parity-50k",
+            transcriptPath: rustTxPath,
+            modelName: "gemini-4-neon-xhigh",
+            invocationNum: 2,
+          }),
+        );
+      });
+      assert.equal(rustOut.code, 0);
+      const parsed = JSON.parse(rustOut.stdout);
+      assert.match(parsed?.injectSteps?.[0]?.systemMessage?.systemMessage ?? "", /\[neon-fast cache\] Initial Plan Mode reached 50K/);
+    }
+  });
 });

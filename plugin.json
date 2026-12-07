@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "neon-fast",
   "displayName": "Neon Fast",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Reduce Antigravity task latency with batched search, atomic multi-hunk edits, symbol outlines, concurrent checks, fast session snapshots, and on-demand skills.",
   "logo": "assets/logo.svg",
   "author": {

@@ -132,14 +132,15 @@ function printUsage(): void {
   process.stdout.write(
     [
       "Usage:",
-      "  node dist/benchmark.mjs analyze <path...> [--recent <N>] [--since <ISO>] [--until <ISO>] [--split-usage] [--json]",
-      "  node dist/benchmark.mjs analyze --local [--recent <N>] [--since <ISO>] [--until <ISO>] [--split-usage] [--json]",
+      "  node dist/benchmark.mjs analyze <path...> [--recent <N>] [--since <ISO>] [--until <ISO>] [--main-only] [--split-usage] [--json]",
+      "  node dist/benchmark.mjs analyze --local [--recent <N>] [--since <ISO>] [--until <ISO>] [--main-only] [--split-usage] [--json]",
       "  node dist/benchmark.mjs compare --before <path> --after <path> [--json]",
       "  node dist/benchmark.mjs compare --surfaces [--recent <N>] [--since <ISO>] [--until <ISO>] [--json]",
       "",
       "Options:",
       "  --local        Scan local Antigravity brain dirs (Desktop 2.0, CLI, IDE, and ACP)",
       "  --surfaces     Compare local Desktop 2.0 (~/.gemini/antigravity/brain) vs. CLI (~/.gemini/antigravity-cli/brain)",
+      "  --main-only    Include only main sessions (exclude subagents and swarm workers)",
       "  --recent <N>   Analyze only the N most recently modified transcripts",
       "  --since <ISO>  Include only steps at or after an ISO-8601 timestamp (e.g. 2026-11-19T12:51:00+08:00)",
       "  --until <ISO>  Include only steps at or before an ISO-8601 timestamp",
@@ -165,6 +166,7 @@ async function main(argv: string[]): Promise<void> {
     let sinceMs: number | undefined;
     let untilMs: number | undefined;
     let splitUsage = false;
+    let mainOnly = false;
     let asJson = false;
     let afterDoubleDash = false;
     for (let i = 1; i < args.length; i++) {
@@ -179,6 +181,10 @@ async function main(argv: string[]): Promise<void> {
       }
       if (!afterDoubleDash && a === "--split-usage") {
         splitUsage = true;
+        continue;
+      }
+      if (!afterDoubleDash && a === "--main-only") {
+        mainOnly = true;
         continue;
       }
       if (!afterDoubleDash && a === "--local") {
@@ -245,6 +251,7 @@ async function main(argv: string[]): Promise<void> {
     if (recent !== undefined) opts.recent = recent;
     if (sinceMs !== undefined) opts.sinceMs = sinceMs;
     if (untilMs !== undefined) opts.untilMs = untilMs;
+    if (mainOnly) opts.mainOnly = true;
 
     if (splitUsage) {
       const split = await analyzePathsByUsage(targets, opts);

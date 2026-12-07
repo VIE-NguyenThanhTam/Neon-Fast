@@ -1725,12 +1725,59 @@ function analyzeTranscriptSessions(sessions) {
   let soloUiProgressTurns = 0;
   let cacheHitSum = 0;
   let cacheHitCount = 0;
+  let prefixAlignCacheSum = 0;
+  let prefixAlignPrevSum = 0;
+  const firstExitPlanSamples = [];
   const modelTokenBreakdown = {};
   let turnGapsTotal = 0;
   let turnGapsOver60s = 0;
   let longSse60sTurns = 0;
   let longSse120sTurns = 0;
   let networkErrorCount = 0;
+  let turn1WarmHits = 0;
+  let totalCeilingInTokens = 0;
+  let subagentIdleWaitSec = 0;
+  const uncachedDecomposition = {
+    t1ColdTokens: 0,
+    newContentDeltaTokens: 0,
+    microTurn2049SurchargeTokens: 0,
+    microTurn2049Count: 0,
+    modelSwitchColdTokens: 0,
+    modelSwitchCount: 0,
+    asyncHydrogenCollapseTokens: 0,
+    asyncHydrogenCollapseCount: 0,
+    ttlCompactionOtherTokens: 0,
+    ttlCompactionOtherCount: 0
+  };
+  const contextSizeBuckets = [
+    {
+      label: "<41K",
+      turns: 0,
+      inputTokens: 0,
+      cacheReadTokens: 0,
+      ceilingInputTokens: 0,
+      alignCacheSum: 0,
+      alignPrevSum: 0
+    },
+    {
+      label: "41K-100K",
+      turns: 0,
+      inputTokens: 0,
+      cacheReadTokens: 0,
+      ceilingInputTokens: 0,
+      alignCacheSum: 0,
+      alignPrevSum: 0
+    },
+    {
+      label: ">=100K",
+      turns: 0,
+      inputTokens: 0,
+      cacheReadTokens: 0,
+      ceilingInputTokens: 0,
+      alignCacheSum: 0,
+      alignPrevSum: 0
+    }
+  ];
   const cacheMissAttribution = {
     total: 0,
     planModeSwitch: 0,
@@ -1740,6 +1787,7 @@ function analyzeTranscriptSessions(sessions) {
     activeSlowGap: 0,
     idleOrWaitGap: 0,
     asyncWakeupFast: 0,
+    bgTaskWakeupMiss: 0,
     fastReplicaOrPrefixMiss: 0,
     compactionResets: 0,
     contextDilutionTurns: 0,
@@ -1768,10 +1816,16 @@ function analyzeTranscriptSessions(sessions) {
     let prevCacheHadPlanSwitch = false;
     let betweenCacheUserInput = false;
     let betweenCacheSysMsg = false;
+    let betweenCacheBgTaskMsg = false;
     let betweenCachePlanNotice = false;
     let betweenCacheError = false;
+    let firstExitPlanRecorded = false;
+    let firstTokenTurnSeen = false;
+    let prevPhysicsCtxTok = null;
+    let prevPhysicsModel = "";
     let missStreak = 0;
     const lastCtxByModel = /* @__PURE__ */ new Map();
+    const seenModels = /* @__PURE__ */ new Set();
     const flushMissStreak = () => {
       if (missStreak >= 3) {
         cacheMissAttribution.sustainedCollapseRuns += 1;
@@ -1798,8 +1852,13 @@ function analyzeTranscriptSessions(sessions) {
       }
       if (step.type === "SYSTEM_MESSAGE") {
         betweenCacheSysMsg = true;
-        if (typeof step.content === "string" && PLAN_MODE_NOTICE_RE.test(step.content)) {
-          betweenCachePlanNotice = true;
+        if (typeof step.content === "string") {
+          if (PLAN_MODE_NOTICE_RE.test(step.content)) {
+            betweenCachePlanNotice = true;
+          }
+          if (/\[Message\][\s\S]*sender=\S+\/task-\d+/i.test(step.content)) {
+            betweenCacheBgTaskMsg = true;
+          }
         }
         if (!prevTurnHadCalls) {
           prevSingleToolName = null;
@@ -1841,6 +1900,49 @@ function analyzeTranscriptSessions(sessions) {
       if (ctxTok > 0) {
         totalInputTokens += safeInTok;
         totalCacheReadTokens += safeCacheTok;
+        const bucketIdx = ctxTok < 41e3 ? 0 : ctxTok < 1e5 ? 1 : 2;
+        const bucket = contextSizeBuckets[bucketIdx];
+        let ceilingInT = 0;
+        if (!firstTokenTurnSeen) {
+          firstTokenTurnSeen = true;
+          if (safeCacheTok > 0) turn1WarmHits += 1;
+          ceilingInT = safeCacheTok > 0 ? safeInTok : ctxTok;
+          uncachedDecomposition.t1ColdTokens += safeInTok;
+        } else {
+          const prevTot = prevPhysicsCtxTok ?? ctxTok;
+          const delta = Math.max(0, ctxTok - prevTot);
+          ceilingInT = Math.min(ctxTok, Math.max(2049, delta));
+          const expectedCa = Math.min(prevTot, ctxTok);
+          const prefixLoss = Math.max(0, expectedCa - safeCacheTok);
+          const newTok = Math.max(0, safeInTok - prefixLoss);
+          uncachedDecomposition.newContentDeltaTokens += newTok;
+          if (prefixLoss > 0) {
+            const curM = curModel ?? "";
+            const mLower = curM.toLowerCase();
+            if (curM !== prevPhysicsModel) {
+              uncachedDecomposition.modelSwitchColdTokens += prefixLoss;
+              uncachedDecomposition.modelSwitchCount += 1;
+            } else if (delta < 2048 && prefixLoss >= 2e3 && prefixLoss <= 2100) {
+              uncachedDecomposition.microTurn2049SurchargeTokens += prefixLoss;
+              uncachedDecomposition.microTurn2049Count += 1;
+            } else if (mLower.includes("hydrogen") && !mLower.includes("tiered") && prevTot >= 25e3 && safeCacheTok >= 14e3 && safeCacheTok <= 23e3 && prefixLoss >= 1e4) {
+              uncachedDecomposition.asyncHydrogenCollapseTokens += prefixLoss;
+              uncachedDecomposition.asyncHydrogenCollapseCount += 1;
+            } else {
+              uncachedDecomposition.ttlCompactionOtherTokens += prefixLoss;
+              if (prefixLoss >= 1e4) {
+                uncachedDecomposition.ttlCompactionOtherCount += 1;
+              }
+            }
+          }
+        }
+        totalCeilingInTokens += ceilingInT;
+        bucket.turns += 1;
+        bucket.inputTokens += safeInTok;
+        bucket.cacheReadTokens += safeCacheTok;
+        bucket.ceilingInputTokens += ceilingInT;
+        prevPhysicsCtxTok = ctxTok;
+        prevPhysicsModel = curModel ?? "";
       }
       if (curModel && (ctxTok > 0 || safeOutTok > 0)) {
         const entry = modelTokenBreakdown[curModel] ?? (modelTokenBreakdown[curModel] = {
@@ -1899,6 +2001,10 @@ function analyzeTranscriptSessions(sessions) {
           cacheHitSum += safeCacheTok / ctxTok;
           cacheHitCount += 1;
         }
+        if (prevCacheHadPlanSwitch && curModel && !seenModels.has(curModel) && !firstExitPlanRecorded && prevCacheModel && prevCacheModel !== curModel) {
+          firstExitPlanSamples.push(safeInTok);
+          firstExitPlanRecorded = true;
+        }
         if (prevCacheCtxTok !== null) {
           const isCompacted = prevCacheCtxTok >= 3e4 && ctxTok < prevCacheCtxTok * 0.78;
           if (isCompacted) {
@@ -1906,6 +2012,18 @@ function analyzeTranscriptSessions(sessions) {
             lastCtxByModel.clear();
             cacheMissAttribution.compactionResets += 1;
           } else if (prevCacheCtxTok >= 1e4 && ctxTok >= 1e4) {
+            if (prevCacheModel && curModel === prevCacheModel && !prevCacheHadPlanSwitch && !betweenCachePlanNotice) {
+              const rawAlignGapSec = prevCachePlannerMs !== null && tPlanner !== null ? (tPlanner - prevCachePlannerMs) / 1e3 : null;
+              if (rawAlignGapSec === null || rawAlignGapSec >= 0 && rawAlignGapSec <= 60) {
+                const alignedTok = Math.min(safeCacheTok, prevCacheCtxTok);
+                prefixAlignCacheSum += alignedTok;
+                prefixAlignPrevSum += prevCacheCtxTok;
+                const bIdx = ctxTok < 41e3 ? 0 : ctxTok < 1e5 ? 1 : 2;
+                const b = contextSizeBuckets[bIdx];
+                b.alignCacheSum += alignedTok;
+                b.alignPrevSum += prevCacheCtxTok;
+              }
+            }
             const hitRate = safeCacheTok / ctxTok;
             const retainedRatio = safeCacheTok / prevCacheCtxTok;
             if (hitRate < 0.5 && retainedRatio < 0.75) {
@@ -1921,6 +2039,9 @@ function analyzeTranscriptSessions(sessions) {
                 missStreak += 1;
                 if (missStreak > cacheMissAttribution.maxConsecutiveMisses) {
                   cacheMissAttribution.maxConsecutiveMisses = missStreak;
+                }
+                if (prevCacheModel && curModel === prevCacheModel && betweenCacheBgTaskMsg) {
+                  cacheMissAttribution.bgTaskWakeupMiss += 1;
                 }
                 if (prevCacheHadPlanSwitch || betweenCachePlanNotice) {
                   cacheMissAttribution.planModeSwitch += 1;
@@ -1952,6 +2073,7 @@ function analyzeTranscriptSessions(sessions) {
         }
         if (curModel) {
           lastCtxByModel.set(curModel, ctxTok);
+          seenModels.add(curModel);
         }
         prevCacheCtxTok = ctxTok;
         prevCachePlannerMs = tPlanner;
@@ -1961,6 +2083,7 @@ function analyzeTranscriptSessions(sessions) {
         prevCacheHadPlanSwitch = hasPlanModeTool;
         betweenCacheUserInput = false;
         betweenCacheSysMsg = false;
+        betweenCacheBgTaskMsg = false;
         betweenCachePlanNotice = false;
         betweenCacheError = step.status === "ERROR";
         if (step.status === "ERROR" && hasNetworkDisconnectError(step.error, step.content)) {
@@ -2112,10 +2235,17 @@ function analyzeTranscriptSessions(sessions) {
       const genericSteps = [];
       let nextPlannerMs = null;
       let sawErrorBeforeNextPlanner = false;
+      const isSubagentIdleReply = sessionKindEarly === "subagent" && (calls.length === 0 || calls.some((c) => c.name === "send_message"));
+      let sawSubagentWakeupSysMsg = false;
       for (let j = i + 1; j < steps.length; j++) {
         const nxt = steps[j];
         if (nxt.type === "USER_INPUT") break;
-        if (nxt.type === "SYSTEM_MESSAGE" && calls.length === 0) break;
+        if (nxt.type === "SYSTEM_MESSAGE") {
+          if (calls.length === 0) break;
+          if (isSubagentIdleReply) {
+            sawSubagentWakeupSysMsg = true;
+          }
+        }
         if (nxt.type === "ERROR_MESSAGE") {
           sawErrorBeforeNextPlanner = true;
           continue;
@@ -2250,7 +2380,11 @@ function analyzeTranscriptSessions(sessions) {
           }
           const llmSec = Math.max(0, (firstGeneric - tPlanner) / 1e3);
           const spreadSec = Math.max(0, (lastGeneric - firstGeneric) / 1e3);
-          const execSec = nextPlannerMs !== null ? Math.max(0, (nextPlannerMs - lastGeneric) / 1e3) : 0;
+          const rawExecSec = nextPlannerMs !== null ? Math.max(0, (nextPlannerMs - lastGeneric) / 1e3) : 0;
+          const execSec = sawSubagentWakeupSysMsg ? 0 : rawExecSec;
+          if (sawSubagentWakeupSysMsg && rawExecSec > 0) {
+            subagentIdleWaitSec += rawExecSec;
+          }
           const sseDurSec = Math.max(0, (lastGeneric - tPlanner) / 1e3);
           if (sseDurSec <= 600) {
             if (sseDurSec >= 60) longSse60sTurns += 1;
@@ -2399,11 +2533,22 @@ function analyzeTranscriptSessions(sessions) {
     soloUiProgressTurns,
     avgCacheHitRate: cacheHitCount > 0 ? cacheHitSum / cacheHitCount : 0,
     weightedCacheHitRate: totalInputTokens + totalCacheReadTokens > 0 ? totalCacheReadTokens / (totalInputTokens + totalCacheReadTokens) : 0,
+    prefixAlignmentRate: prefixAlignPrevSum > 0 ? prefixAlignCacheSum / prefixAlignPrevSum : 0,
+    firstExitPlanMedianTokens: Math.round(medianOf(firstExitPlanSamples)),
+    firstExitPlanCount: firstExitPlanSamples.length,
     modelTokenBreakdown,
     over60sGapRatio: turnGapsTotal > 0 ? turnGapsOver60s / turnGapsTotal : 0,
     longSse60sTurns,
     longSse120sTurns,
     networkErrorCount,
+    turn1WarmHits,
+    physical2049CeilingRate: totalInputTokens + totalCacheReadTokens > 0 ? (totalInputTokens + totalCacheReadTokens - totalCeilingInTokens) / (totalInputTokens + totalCacheReadTokens) : 0,
+    avoidableCacheLossPp: totalInputTokens + totalCacheReadTokens > 0 ? round2(
+      ((totalInputTokens + totalCacheReadTokens - totalCeilingInTokens) / (totalInputTokens + totalCacheReadTokens) - totalCacheReadTokens / (totalInputTokens + totalCacheReadTokens)) * 100
+    ) : 0,
+    subagentIdleWaitSec: round2(subagentIdleWaitSec),
+    uncachedDecomposition,
+    contextSizeBuckets,
     cacheMissAttribution
   };
 }
@@ -2698,7 +2843,8 @@ async function loadFilteredSessions(inputs, options = {}) {
 }
 async function analyzePaths(inputs, options = {}) {
   const sessions = await loadFilteredSessions(inputs, options);
-  return analyzeTranscriptSessions(sessions);
+  const filtered = options.mainOnly ? sessions.filter((s) => classifySessionKind(s) === "main") : sessions;
+  return analyzeTranscriptSessions(filtered);
 }
 function splitSessionsByUsage(sessions) {
   const withFastSessions = [];
@@ -2748,9 +2894,11 @@ function formatRunChecksHygieneCell(m) {
 function formatModelBreakdownCell(m) {
   const entries = Object.entries(m.modelTokenBreakdown);
   if (entries.length < 2) return null;
-  return entries.sort((a, b) => b[1].turns - a[1].turns).slice(0, 4).map(
-    ([model, s]) => `${model}:${s.turns}T(in:${Math.round(s.inputTokens / 1e3)}k,ca:${Math.round(s.cacheReadTokens / 1e3)}k,out:${Math.round(s.outputTokens / 1e3)}k)`
-  ).join("; ");
+  return entries.sort((a, b) => b[1].turns - a[1].turns).slice(0, 4).map(([model, s]) => {
+    const denom = s.inputTokens + s.cacheReadTokens;
+    const hitLabel = denom > 0 ? `${pct(s.cacheReadTokens / denom)},` : "";
+    return `${model}:${s.turns}T(${hitLabel}in:${Math.round(s.inputTokens / 1e3)}k,ca:${Math.round(s.cacheReadTokens / 1e3)}k,out:${Math.round(s.outputTokens / 1e3)}k)`;
+  }).join("; ");
 }
 function formatLogicalOpsCell(m) {
   const fastTotal = Object.values(m.agyFastToolCalls).reduce((a, b) => a + b, 0);
@@ -2799,6 +2947,26 @@ function formatMetricsMarkdown(m) {
     ...m.soloUiProgressTurns > 0 ? [`| Solo UI-progress turns (update_focus/update_steps) | ${m.soloUiProgressTurns} |`] : [],
     `| Average Prompt Cache hit rate | ${pct(m.avgCacheHitRate)} |`,
     `| Weighted Prompt Cache hit rate (raw tokens) | ${pct(m.weightedCacheHitRate)} (in:${m.totalInputTokens.toLocaleString("en-US")}, cache:${m.totalCacheReadTokens.toLocaleString("en-US")}, out:${m.totalOutputTokens.toLocaleString("en-US")}) |`,
+    ...m.llmTurns > 0 ? [
+      `| Physical 2,049-floor ceiling (avoidable loss) | ${pct(m.physical2049CeilingRate)} (${m.avoidableCacheLossPp.toFixed(2)} pp) |`,
+      `| Turn-1 cross-session warm hits | ${m.turn1WarmHits}/${m.sessions} |`
+    ] : [],
+    ...m.uncachedDecomposition.modelSwitchCount > 0 || m.uncachedDecomposition.microTurn2049Count > 0 || m.uncachedDecomposition.asyncHydrogenCollapseCount > 0 ? [
+      `| Uncached decomposition (t1 / delta / <2K-surcharge / switch / H2-19K / ttl-other) | ${Math.round(m.uncachedDecomposition.t1ColdTokens / 1e3)}k / ${Math.round(m.uncachedDecomposition.newContentDeltaTokens / 1e3)}k / ${Math.round(m.uncachedDecomposition.microTurn2049SurchargeTokens / 1e3)}k(${m.uncachedDecomposition.microTurn2049Count}) / ${Math.round(m.uncachedDecomposition.modelSwitchColdTokens / 1e3)}k(${m.uncachedDecomposition.modelSwitchCount}) / ${Math.round(m.uncachedDecomposition.asyncHydrogenCollapseTokens / 1e3)}k(${m.uncachedDecomposition.asyncHydrogenCollapseCount}) / ${Math.round(m.uncachedDecomposition.ttlCompactionOtherTokens / 1e3)}k |`
+    ] : [],
+    ...m.contextSizeBuckets.some((b) => b.turns > 0) ? [
+      `| Cache by context (<41K / 41K-100K / >=100K) | ${m.contextSizeBuckets.map((b) => {
+        const tot = b.inputTokens + b.cacheReadTokens;
+        const hit = tot > 0 ? pct(b.cacheReadTokens / tot) : "-";
+        const ceil = tot > 0 ? pct((tot - b.ceilingInputTokens) / tot) : "-";
+        return `${b.label}:${b.turns}T ${hit}(ceil ${ceil})`;
+      }).join("; ")} |`
+    ] : [],
+    ...m.subagentIdleWaitSec > 0 ? [`| Subagent idle wait excluded (s) | ${m.subagentIdleWaitSec.toFixed(1)} |`] : [],
+    ...m.prefixAlignmentRate > 0 ? [`| Same-model prefix alignment (<=60s) | ${pct(m.prefixAlignmentRate)} |`] : [],
+    ...m.firstExitPlanCount > 0 ? [
+      `| First exit_plan_mode cold context (med, n) | ${m.firstExitPlanMedianTokens.toLocaleString("en-US")} tok (n=${m.firstExitPlanCount}) |`
+    ] : [],
     ...modelBreakdownCell ? [`| Model token breakdown | ${modelBreakdownCell} |`] : [],
     `| Turn gaps > 60s | ${pct(m.over60sGapRatio)} |`,
     ...m.longSse60sTurns > 0 ? [`| Long SSE turns (>=60s / >=120s) | ${m.longSse60sTurns} / ${m.longSse120sTurns} |`] : [],
@@ -2832,6 +3000,11 @@ function formatCacheMissRows(a) {
     const extraSuffix = extras.length > 0 ? `; ${extras.join(", ")}` : "";
     rows.push(
       `| Prompt Cache misses (active>=60s / idle>=60s / plan / err / async<60s / fast-other) | ${a.total} (${a.activeSlowGap} / ${a.idleOrWaitGap} / ${a.planModeSwitch} / ${a.errorRetry} / ${a.asyncWakeupFast} / ${a.fastReplicaOrPrefixMiss}${extraSuffix}) |`
+    );
+  }
+  if (a.bgTaskWakeupMiss > 0) {
+    rows.push(
+      `| Background-task wakeup cache misses | ${a.bgTaskWakeupMiss} |`
     );
   }
   if (a.sustainedCollapseRuns > 0) {
@@ -2881,6 +3054,7 @@ function formatCompareMarkdown(before, after, labels = {}) {
       `| Solo UI-progress turns | ${before.soloUiProgressTurns} | ${after.soloUiProgressTurns} | ${formatDelta(before.soloUiProgressTurns, after.soloUiProgressTurns)} |`
     ] : [],
     `| Prompt Cache hit rate | ${pct(before.avgCacheHitRate)} | ${pct(after.avgCacheHitRate)} | ${formatDelta(before.avgCacheHitRate, after.avgCacheHitRate)} |`,
+    `| Weighted Prompt Cache hit rate | ${pct(before.weightedCacheHitRate)} | ${pct(after.weightedCacheHitRate)} | ${formatDelta(before.weightedCacheHitRate, after.weightedCacheHitRate)} |`,
     `| Turn gaps > 60s | ${pct(before.over60sGapRatio)} | ${pct(after.over60sGapRatio)} | ${formatDelta(before.over60sGapRatio, after.over60sGapRatio)} |`,
     ...before.longSse60sTurns > 0 || after.longSse60sTurns > 0 ? [
       `| Long SSE turns (>=60s / >=120s) | ${before.longSse60sTurns} / ${before.longSse120sTurns} | ${after.longSse60sTurns} / ${after.longSse120sTurns} | ${formatDelta(before.longSse60sTurns, after.longSse60sTurns)} / ${formatDelta(before.longSse120sTurns, after.longSse120sTurns)} |`
@@ -2940,6 +3114,7 @@ function formatUsageSplitMarkdown(split) {
       `| Turns >= 300k context | ${pct(overall.over300kContextRatio)} | ${pct(wo.over300kContextRatio)} | ${pct(wf.over300kContextRatio)} | ${formatDelta(wo.over300kContextRatio, wf.over300kContextRatio)} |`
     ] : [],
     `| Prompt Cache hit rate | ${pct(overall.avgCacheHitRate)} | ${pct(wo.avgCacheHitRate)} | ${pct(wf.avgCacheHitRate)} | ${formatDelta(wo.avgCacheHitRate, wf.avgCacheHitRate)} |`,
+    `| Weighted Prompt Cache hit rate | ${pct(overall.weightedCacheHitRate)} | ${pct(wo.weightedCacheHitRate)} | ${pct(wf.weightedCacheHitRate)} | ${formatDelta(wo.weightedCacheHitRate, wf.weightedCacheHitRate)} |`,
     `| Turn gaps > 60s | ${pct(overall.over60sGapRatio)} | ${pct(wo.over60sGapRatio)} | ${pct(wf.over60sGapRatio)} | ${formatDelta(wo.over60sGapRatio, wf.over60sGapRatio)} |`,
     ...overall.longSse60sTurns > 0 ? [
       `| Long SSE turns (>=60s / >=120s) | ${overall.longSse60sTurns} / ${overall.longSse120sTurns} | ${wo.longSse60sTurns} / ${wo.longSse120sTurns} | ${wf.longSse60sTurns} / ${wf.longSse120sTurns} | - |`
@@ -2988,6 +3163,7 @@ function formatUsageSplitMarkdown(split) {
       `| Effective throughput (tok/s) | ${mo.effectiveTps.toFixed(1)} | ${mwo.effectiveTps.toFixed(1)} | ${mwf.effectiveTps.toFixed(1)} | ${formatDelta(mwo.effectiveTps, mwf.effectiveTps)} |`,
       `| Average context (tokens) | ${mo.avgContextTokens.toLocaleString("en-US")} | ${mwo.avgContextTokens.toLocaleString("en-US")} | ${mwf.avgContextTokens.toLocaleString("en-US")} | ${formatDelta(mwo.avgContextTokens, mwf.avgContextTokens)} |`,
       `| Prompt Cache hit rate | ${pct(mo.avgCacheHitRate)} | ${pct(mwo.avgCacheHitRate)} | ${pct(mwf.avgCacheHitRate)} | ${formatDelta(mwo.avgCacheHitRate, mwf.avgCacheHitRate)} |`,
+      `| Weighted Prompt Cache hit rate | ${pct(mo.weightedCacheHitRate)} | ${pct(mwo.weightedCacheHitRate)} | ${pct(mwf.weightedCacheHitRate)} | ${formatDelta(mwo.weightedCacheHitRate, mwf.weightedCacheHitRate)} |`,
       `| Turn gaps > 60s | ${pct(mo.over60sGapRatio)} | ${pct(mwo.over60sGapRatio)} | ${pct(mwf.over60sGapRatio)} | ${formatDelta(mwo.over60sGapRatio, mwf.over60sGapRatio)} |`
     );
   }
@@ -3093,14 +3269,15 @@ function printUsage() {
   process.stdout.write(
     [
       "Usage:",
-      "  node dist/benchmark.mjs analyze <path...> [--recent <N>] [--since <ISO>] [--until <ISO>] [--split-usage] [--json]",
-      "  node dist/benchmark.mjs analyze --local [--recent <N>] [--since <ISO>] [--until <ISO>] [--split-usage] [--json]",
+      "  node dist/benchmark.mjs analyze <path...> [--recent <N>] [--since <ISO>] [--until <ISO>] [--main-only] [--split-usage] [--json]",
+      "  node dist/benchmark.mjs analyze --local [--recent <N>] [--since <ISO>] [--until <ISO>] [--main-only] [--split-usage] [--json]",
       "  node dist/benchmark.mjs compare --before <path> --after <path> [--json]",
       "  node dist/benchmark.mjs compare --surfaces [--recent <N>] [--since <ISO>] [--until <ISO>] [--json]",
       "",
       "Options:",
       "  --local        Scan local Antigravity brain dirs (Desktop 2.0, CLI, IDE, and ACP)",
       "  --surfaces     Compare local Desktop 2.0 (~/.gemini/antigravity/brain) vs. CLI (~/.gemini/antigravity-cli/brain)",
+      "  --main-only    Include only main sessions (exclude subagents and swarm workers)",
       "  --recent <N>   Analyze only the N most recently modified transcripts",
       "  --since <ISO>  Include only steps at or after an ISO-8601 timestamp (e.g. 2026-11-19T12:51:00+08:00)",
       "  --until <ISO>  Include only steps at or before an ISO-8601 timestamp",
@@ -3123,6 +3300,7 @@ async function main(argv) {
     let sinceMs;
     let untilMs;
     let splitUsage = false;
+    let mainOnly = false;
     let asJson = false;
     let afterDoubleDash = false;
     for (let i = 1; i < args.length; i++) {
@@ -3137,6 +3315,10 @@ async function main(argv) {
       }
       if (!afterDoubleDash && a === "--split-usage") {
         splitUsage = true;
+        continue;
+      }
+      if (!afterDoubleDash && a === "--main-only") {
+        mainOnly = true;
         continue;
       }
       if (!afterDoubleDash && a === "--local") {
@@ -3204,6 +3386,7 @@ async function main(argv) {
     if (recent !== void 0) opts.recent = recent;
     if (sinceMs !== void 0) opts.sinceMs = sinceMs;
     if (untilMs !== void 0) opts.untilMs = untilMs;
+    if (mainOnly) opts.mainOnly = true;
     if (splitUsage) {
       const split = await analyzePathsByUsage(targets, opts);
       warnSkippedFiles(skippedFiles);

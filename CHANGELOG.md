@@ -5,6 +5,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [1.0.1] - 2026-12-07
+
+### Native Rust Core & Gemini 4 Cache Physics Optimizations
+
+- **Zero-dependency native Rust core (`rust/` -> `bin/neon-fast-rs`, `605.9 KB`)**
+  - Implemented `pre-invocation` (9.7x faster), `session-start` (2.6x faster), `bench` (14.0x faster, 0-token parity with Node.js), and `outline` in pure Rust `std`, wired automatically into `scripts/build.mjs` and `scripts/install.mjs` with POSIX/Windows Node fallback.
+- **Lockstep TypeScript + Rust `PreInvocation` guard fixes (`src/utils/context-guard.ts`, `rust/src/pre_invocation.rs`)**
+  - Switched to strict JSON parsing (eliminating false `exit_plan_mode` raw-text matches on `USER_INPUT`), added resolved planner model recognition (`gemini-4-neon-high`/`xhigh`), lowered initial Plan Mode threshold to `45K` (`DEFAULT_PLAN_WARN_TOKENS = 45_000`), and enforced strict silence on Executors and `-tiered` subagents.
+- **Leaner Context Stack (`src/session-start.ts`, `rules/AGENTS.md`, `skills/`, `docs/ANALYSIS_REPORT.md`)**
+  - Reduced `SessionStart` snapshot cap (`MAX_SNAPSHOT_BYTES = 1150`) and trimmed `rules/AGENTS.md` to `1,479 B` (`-37%` static tokens), updated `neon-fast-handoff` and `neon-fast-visual-verify` skills, and documented the 402-session / 16,340-turn Gemini 4 cache physics audit in `docs/ANALYSIS_REPORT.md`.
+- **Upgraded `benchmark` engine (`src/benchmark-core.ts`, `src/benchmark.ts`, `rust/src/bench.rs`)**
+  - Added `physical2049CeilingRate`, `avoidableCacheLossPp`, `turn1WarmHits`, 6-way `uncachedDecomposition`, `contextSizeBuckets` (`<41K` / `41K-100K` / `>=100K`), `--main-only`, and `subagentIdleWaitSec` exclusion.
+
+---
+
 ## [1.0.0] - 2026-12-07
 
 ### Neon Fast 1.0 — Orchestrator Alignment, Exact UI Context Guard & Cleanup

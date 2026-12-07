@@ -10633,7 +10633,7 @@ async function runChecks(input, budgetMs = MCP_CALL_BUDGET_SEC * 1e3) {
     return { text: `Error: cwd does not exist: ${baseCwd}`, isError: true };
   }
   const concurrency = clampInt2(input.concurrency, 1, 8, 4);
-  const defaultTimeoutSec = clampInt2(input.timeoutSec, 1, MCP_CALL_BUDGET_SEC, 60);
+  const defaultTimeoutSec = clampInt2(input.timeoutSec, 1, MCP_CALL_BUDGET_SEC, 45);
   const outputMode = input.outputMode === "full" ? "full" : "compact";
   const maxChars = clampInt2(input.maxChars, 500, DEFAULT_INLINE_MAX_BYTES, 8e3);
   const maxBytes = DEFAULT_INLINE_MAX_BYTES;
@@ -12996,7 +12996,7 @@ function detectPluginInstallDir(candidateDir, scriptPluginRoot, env = process.en
 }
 
 // src/mcp-server-core.ts
-var SERVER_VERSION = "1.0.0";
+var SERVER_VERSION = "1.0.1";
 var DEFAULT_PLUGIN_ROOT = path9.resolve(
   path9.dirname(fileURLToPath2(import.meta.url)),
   ".."
@@ -13545,7 +13545,7 @@ function createAgyFastServer(options = {}) {
     server.registerTool(
       applySchemaCompat({
         name: "batch_search",
-        description: "Parallel search: text, regex, fuzzy, glob (*/{a,b}, no |), read-only git. path rel/abs; glob filters text/regex; fileType lang/ext; multiline spans lines. Def: content, caseSensitive=true, contextLines=0..10(0), maxResults=40(<=200), sortBy=path, maxChars=8500 (8800B max); abs cwd if no roots/list.",
+        description: "Batch <=20 queries (clear 2K cache cliff): text, regex, fuzzy, glob (*/{a,b}, no |), read-only git. path rel/abs; glob/fileType filter; multiline. Def: content, caseSensitive=true, contextLines=0..10(0), maxResults=40(<=200), sortBy=path, maxChars=8500 (8800B); abs cwd if no roots.",
         inputSchema: {
           type: "object",
           properties: {
@@ -13685,7 +13685,7 @@ function createAgyFastServer(options = {}) {
     server.registerTool(
       applySchemaCompat({
         name: "run_checks",
-        description: `Batch >=2 independent non-interactive shell cmds concurrently (1 lightweight cmd -> run_command). Omit outputMode (defaults compact: 1-line pass summary + failures); pass "full" ONLY when exit-0 stdout is needed. Def: concurrency=4 (1..8), timeoutSec=60, maxChars=8000 (8800B max). Shared ${MCP_CALL_BUDGET_SEC}s budget (agy drops 180s). command.cwd overrides; name labels. Abs cwd if no roots/list.`,
+        description: `Run >=2 cmds OR 1 >8s/>10KB cmd (avoids >10s run_command ~19K KV collapse; <8s -> run_command). Omit outputMode (compact: 1-line pass summary + failures); "full" ONLY if exit-0 stdout needed. Def: concurrency=4, timeoutSec=45 (<60s TTL), maxChars=8000, <=${MCP_CALL_BUDGET_SEC}s. Abs cwd if no roots.`,
         inputSchema: {
           type: "object",
           properties: {
@@ -13707,7 +13707,7 @@ function createAgyFastServer(options = {}) {
               }
             },
             concurrency: { type: "integer", minimum: 1, maximum: 8, default: 4 },
-            timeoutSec: { type: "integer", minimum: 1, maximum: MCP_CALL_BUDGET_SEC, default: 60 },
+            timeoutSec: { type: "integer", minimum: 1, maximum: MCP_CALL_BUDGET_SEC, default: 45 },
             outputMode: { type: "string", enum: ["compact", "full"], default: "compact" },
             maxChars: { type: "integer", minimum: 500, maximum: 8800, default: 8e3 }
           },

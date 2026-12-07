@@ -3038,4 +3038,245 @@ describe("benchmark analyzer & CLI", () => {
     assert.equal(m.agyFastToolCalls.batch_search, 1);
     assert.equal(m.agyFastToolCalls.run_checks, 1);
   });
+
+  it("tracks bgTaskWakeupMiss, prefixAlignmentRate, firstExitPlanMedianTokens, per-model hit %, and weighted hit rate in markdown", () => {
+    const steps: TranscriptStep[] = [
+      // Turn 1: Neon plans (20k) and calls exit_plan_mode
+      {
+        type: "PLANNER_RESPONSE",
+        created_at: "2026-12-07T01:00:00Z",
+        model: "gemini-4-neon-high",
+        input_tokens: 20_000,
+        cache_read_tokens: 0,
+        output_tokens: 400,
+        tool_calls: [{ id: "p1", name: "exit_plan_mode", args: {} }],
+      },
+      { type: "GENERIC", tool_call_id: "p1", created_at: "2026-12-07T01:00:01Z", content: "ok" },
+      // Turn 2: Hydrogen cold start (50k)
+      {
+        type: "PLANNER_RESPONSE",
+        created_at: "2026-12-07T01:00:05Z",
+        model: "gemini-4-hydrogen-high",
+        input_tokens: 50_000,
+        cache_read_tokens: 0,
+        output_tokens: 500,
+        tool_calls: [{ id: "r1", name: "run_command", args: { CommandLine: "npm test" } }],
+      },
+      { type: "GENERIC", tool_call_id: "r1", created_at: "2026-12-07T01:00:15Z", content: "running in bg" },
+      // Turn 3: Continuous same-model <=60s turn (100% prefix alignment: 50k/50k)
+      {
+        type: "PLANNER_RESPONSE",
+        created_at: "2026-12-07T01:00:25Z",
+        model: "gemini-4-hydrogen-high",
+        input_tokens: 10_000,
+        cache_read_tokens: 50_000,
+        output_tokens: 200,
+        tool_calls: [],
+      },
+      // Background task wakeup SYSTEM_MESSAGE wipes Hydrogen cache from 60k down to 18k
+      {
+        type: "SYSTEM_MESSAGE",
+        created_at: "2026-12-07T01:00:35Z",
+        content: "[Message] timestamp=2026-12-07T01:00:35Z sender=conv-123/task-29 exited 0",
+      },
+      {
+        type: "PLANNER_RESPONSE",
+        created_at: "2026-12-07T01:00:36Z",
+        model: "gemini-4-hydrogen-high",
+        input_tokens: 45_000,
+        cache_read_tokens: 18_000,
+        output_tokens: 300,
+        tool_calls: [],
+      },
+    ];
+
+    const m = analyzeTranscriptSessions([steps]);
+    assert.equal(m.cacheMissAttribution.bgTaskWakeupMiss, 1);
+    assert.equal(m.firstExitPlanCount, 1);
+    assert.equal(m.firstExitPlanMedianTokens, 50_000);
+    // Two <=60s same-model transitions: 50k/50k + 18k/60k = 68k/110k
+    assert.ok(Math.abs(m.prefixAlignmentRate - 68_000 / 110_000) < 1e-6);
+
+    const md = formatMetricsMarkdown(m);
+    assert.match(md, /Same-model prefix alignment \(<=60s\) \| 61\.8% \|/);
+    assert.match(md, /First exit_plan_mode cold context \(med, n\) \| 50,000 tok \(n=1\) \|/);
+    assert.match(md, /Background-task wakeup cache misses \| 1 \|/);
+    assert.match(md, /gemini-4-hydrogen-high:3T\(39\.3%,in:105k,ca:68k,out:1k\)/);
+
+    const cmpMd = formatCompareMarkdown(m, m);
+    assert.match(cmpMd, /\| Weighted Prompt Cache hit rate \|/);
+
+    const splitMd = formatUsageSplitMarkdown({
+      overall: m,
+      withoutAgyFast: m,
+      withAgyFast: analyzeTranscriptSessions([]),
+      bySessionKind: {
+        main: {
+          overall: m,
+          withoutAgyFast: m,
+          withAgyFast: analyzeTranscriptSessions([]),
+        },
+        subagent: {
+          overall: analyzeTranscriptSessions([]),
+          withoutAgyFast: analyzeTranscriptSessions([]),
+          withAgyFast: analyzeTranscriptSessions([]),
+        },
+        swarm: {
+          overall: analyzeTranscriptSessions([]),
+          withoutAgyFast: analyzeTranscriptSessions([]),
+          withAgyFast: analyzeTranscriptSessions([]),
+        },
+      },
+    });
+    assert.match(splitMd, /\| Weighted Prompt Cache hit rate \|/);
+  });
+
+  it("computes Gemini 4 2,049-floor ceiling, exact 6-way uncached token conservation, and subagent idle-wait exclusion", () => {
+    const orchSteps: TranscriptStep[] = [
+      {
+        step_index: 0,
+        type: "USER_INPUT",
+        content: "Build feature",
+      },
+      {
+        step_index: 2,
+        type: "PLANNER_RESPONSE",
+        model: "gemini-4-neon-high",
+        input_tokens: 20_000,
+        cache_read_tokens: 0,
+        output_tokens: 500,
+        created_at: "2026-12-07T01:00:00Z",
+        tool_calls: [{ id: "r1", name: "read_file", args: {} }],
+      },
+      {
+        step_index: 3,
+        type: "GENERIC",
+        created_at: "2026-12-07T01:00:01Z",
+        content: "ok",
+      },
+      {
+        step_index: 4,
+        type: "PLANNER_RESPONSE",
+        model: "gemini-4-neon-high",
+        input_tokens: 3_049,
+        cache_read_tokens: 17_951,
+        output_tokens: 200,
+        created_at: "2026-12-07T01:00:05Z",
+        tool_calls: [{ id: "e1", name: "exit_plan_mode", args: {} }],
+      },
+      {
+        step_index: 5,
+        type: "GENERIC",
+        created_at: "2026-12-07T01:00:06Z",
+        content: "ok",
+      },
+      {
+        step_index: 6,
+        type: "SYSTEM_MESSAGE",
+        content: "Plan mode is off: this turn runs on the execution model.",
+      },
+      {
+        step_index: 7,
+        type: "PLANNER_RESPONSE",
+        model: "gemini-4-hydrogen-high",
+        input_tokens: 22_000,
+        cache_read_tokens: 0,
+        output_tokens: 300,
+        created_at: "2026-12-07T01:00:10Z",
+        tool_calls: [{ id: "c1", name: "run_checks", args: {} }],
+      },
+      {
+        step_index: 8,
+        type: "GENERIC",
+        created_at: "2026-12-07T01:00:15Z",
+        content: "ok",
+      },
+      {
+        step_index: 9,
+        type: "PLANNER_RESPONSE",
+        model: "gemini-4-hydrogen-high",
+        input_tokens: 12_000,
+        cache_read_tokens: 22_000,
+        output_tokens: 300,
+        created_at: "2026-12-07T01:00:20Z",
+        tool_calls: [{ id: "s1", name: "invoke_subagent", args: {} }],
+      },
+      {
+        step_index: 10,
+        type: "GENERIC",
+        created_at: "2026-12-07T01:00:25Z",
+        content: "ok",
+      },
+      {
+        step_index: 12,
+        type: "PLANNER_RESPONSE",
+        model: "gemini-4-hydrogen-high",
+        input_tokens: 21_000,
+        cache_read_tokens: 19_000,
+        output_tokens: 250,
+        created_at: "2026-12-07T01:00:40Z",
+        tool_calls: [],
+      },
+    ];
+
+    const subSteps: TranscriptStep[] = [
+      {
+        step_index: 0,
+        type: "SYSTEM_MESSAGE",
+        content: "Subagent prompt",
+      },
+      {
+        step_index: 1,
+        type: "PLANNER_RESPONSE",
+        model: "gemini-4-hydrogen-tiered-high",
+        input_tokens: 10_000,
+        cache_read_tokens: 0,
+        output_tokens: 100,
+        created_at: "2026-12-07T01:00:21Z",
+        tool_calls: [{ id: "m1", name: "send_message", args: {} }],
+      },
+      {
+        step_index: 2,
+        type: "GENERIC",
+        created_at: "2026-12-07T01:00:22Z",
+        content: "sent",
+      },
+      {
+        step_index: 3,
+        type: "SYSTEM_MESSAGE",
+        content: "Follow-up from parent",
+      },
+      {
+        step_index: 4,
+        type: "PLANNER_RESPONSE",
+        model: "gemini-4-hydrogen-tiered-high",
+        input_tokens: 3_000,
+        cache_read_tokens: 10_000,
+        output_tokens: 100,
+        created_at: "2026-12-07T01:05:22Z",
+        tool_calls: [],
+      },
+    ];
+
+    const m = analyzeTranscriptSessions([orchSteps, subSteps]);
+    assert.equal(m.uncachedDecomposition.t1ColdTokens, 30_000);
+    assert.equal(m.uncachedDecomposition.microTurn2049Count, 1);
+    assert.equal(m.uncachedDecomposition.microTurn2049SurchargeTokens, 2_049);
+    assert.equal(m.uncachedDecomposition.modelSwitchCount, 1);
+    assert.equal(m.uncachedDecomposition.modelSwitchColdTokens, 21_000);
+    assert.equal(m.uncachedDecomposition.asyncHydrogenCollapseCount, 1);
+    assert.equal(m.uncachedDecomposition.asyncHydrogenCollapseTokens, 15_000);
+    const sum =
+      m.uncachedDecomposition.t1ColdTokens +
+      m.uncachedDecomposition.newContentDeltaTokens +
+      m.uncachedDecomposition.microTurn2049SurchargeTokens +
+      m.uncachedDecomposition.modelSwitchColdTokens +
+      m.uncachedDecomposition.asyncHydrogenCollapseTokens +
+      m.uncachedDecomposition.ttlCompactionOtherTokens;
+    assert.equal(sum, m.totalInputTokens);
+    // 300s parent idle wait after send_message is excluded from toolExecTimeSec
+    assert.equal(m.subagentIdleWaitSec, 300);
+    assert.ok(m.toolExecTimeSec < 50, `Expected <50s toolExecTimeSec, got ${m.toolExecTimeSec}`);
+    assert.ok(m.physical2049CeilingRate > m.weightedCacheHitRate);
+  });
 });

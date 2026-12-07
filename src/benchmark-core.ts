@@ -20,6 +20,7 @@ export interface AnalyzeOptions {
   recent?: number;
   sinceMs?: number;
   untilMs?: number;
+  mainOnly?: boolean;
   concurrency?: number;
   skippedFiles?: SkippedTranscriptFile[];
   onSkippedFile?: (skipped: SkippedTranscriptFile) => void;
@@ -117,6 +118,9 @@ export interface BenchmarkMetrics {
   soloUiProgressTurns: number;
   avgCacheHitRate: number;
   weightedCacheHitRate: number;
+  prefixAlignmentRate: number;
+  firstExitPlanMedianTokens: number;
+  firstExitPlanCount: number;
   modelTokenBreakdown: Record<
     string,
     {
@@ -130,7 +134,36 @@ export interface BenchmarkMetrics {
   longSse60sTurns: number;
   longSse120sTurns: number;
   networkErrorCount: number;
+  turn1WarmHits: number;
+  physical2049CeilingRate: number;
+  avoidableCacheLossPp: number;
+  subagentIdleWaitSec: number;
+  uncachedDecomposition: UncachedTokenDecomposition;
+  contextSizeBuckets: ContextSizeBucketMetrics[];
   cacheMissAttribution: CacheMissAttribution;
+}
+
+export interface ContextSizeBucketMetrics {
+  label: "<41K" | "41K-100K" | ">=100K";
+  turns: number;
+  inputTokens: number;
+  cacheReadTokens: number;
+  ceilingInputTokens: number;
+  alignCacheSum: number;
+  alignPrevSum: number;
+}
+
+export interface UncachedTokenDecomposition {
+  t1ColdTokens: number;
+  newContentDeltaTokens: number;
+  microTurn2049SurchargeTokens: number;
+  microTurn2049Count: number;
+  modelSwitchColdTokens: number;
+  modelSwitchCount: number;
+  asyncHydrogenCollapseTokens: number;
+  asyncHydrogenCollapseCount: number;
+  ttlCompactionOtherTokens: number;
+  ttlCompactionOtherCount: number;
 }
 
 export interface CacheMissAttribution {
@@ -142,6 +175,7 @@ export interface CacheMissAttribution {
   activeSlowGap: number;
   idleOrWaitGap: number;
   asyncWakeupFast: number;
+  bgTaskWakeupMiss: number;
   fastReplicaOrPrefixMiss: number;
   compactionResets: number;
   contextDilutionTurns: number;
@@ -2300,6 +2334,9 @@ export function analyzeTranscriptSessions(
   let soloUiProgressTurns = 0;
   let cacheHitSum = 0;
   let cacheHitCount = 0;
+  let prefixAlignCacheSum = 0;
+  let prefixAlignPrevSum = 0;
+  const firstExitPlanSamples: number[] = [];
   const modelTokenBreakdown: Record<
     string,
     {
@@ -2314,6 +2351,50 @@ export function analyzeTranscriptSessions(
   let longSse60sTurns = 0;
   let longSse120sTurns = 0;
   let networkErrorCount = 0;
+  let turn1WarmHits = 0;
+  let totalCeilingInTokens = 0;
+  let subagentIdleWaitSec = 0;
+  const uncachedDecomposition: UncachedTokenDecomposition = {
+    t1ColdTokens: 0,
+    newContentDeltaTokens: 0,
+    microTurn2049SurchargeTokens: 0,
+    microTurn2049Count: 0,
+    modelSwitchColdTokens: 0,
+    modelSwitchCount: 0,
+    asyncHydrogenCollapseTokens: 0,
+    asyncHydrogenCollapseCount: 0,
+    ttlCompactionOtherTokens: 0,
+    ttlCompactionOtherCount: 0,
+  };
+  const contextSizeBuckets: ContextSizeBucketMetrics[] = [
+    {
+      label: "<41K",
+      turns: 0,
+      inputTokens: 0,
+      cacheReadTokens: 0,
+      ceilingInputTokens: 0,
+      alignCacheSum: 0,
+      alignPrevSum: 0,
+    },
+    {
+      label: "41K-100K",
+      turns: 0,
+      inputTokens: 0,
+      cacheReadTokens: 0,
+      ceilingInputTokens: 0,
+      alignCacheSum: 0,
+      alignPrevSum: 0,
+    },
+    {
+      label: ">=100K",
+      turns: 0,
+      inputTokens: 0,
+      cacheReadTokens: 0,
+      ceilingInputTokens: 0,
+      alignCacheSum: 0,
+      alignPrevSum: 0,
+    },
+  ];
   const cacheMissAttribution: CacheMissAttribution = {
     total: 0,
     planModeSwitch: 0,
@@ -2323,6 +2404,7 @@ export function analyzeTranscriptSessions(
     activeSlowGap: 0,
     idleOrWaitGap: 0,
     asyncWakeupFast: 0,
+    bgTaskWakeupMiss: 0,
     fastReplicaOrPrefixMiss: 0,
     compactionResets: 0,
     contextDilutionTurns: 0,
@@ -2354,10 +2436,16 @@ export function analyzeTranscriptSessions(
     let prevCacheHadPlanSwitch = false;
     let betweenCacheUserInput = false;
     let betweenCacheSysMsg = false;
+    let betweenCacheBgTaskMsg = false;
     let betweenCachePlanNotice = false;
     let betweenCacheError = false;
+    let firstExitPlanRecorded = false;
+    let firstTokenTurnSeen = false;
+    let prevPhysicsCtxTok: number | null = null;
+    let prevPhysicsModel = "";
     let missStreak = 0;
     const lastCtxByModel = new Map<string, number>();
+    const seenModels = new Set<string>();
 
     const flushMissStreak = (): void => {
       if (missStreak >= 3) {
@@ -2386,8 +2474,13 @@ export function analyzeTranscriptSessions(
       }
       if (step.type === "SYSTEM_MESSAGE") {
         betweenCacheSysMsg = true;
-        if (typeof step.content === "string" && PLAN_MODE_NOTICE_RE.test(step.content)) {
-          betweenCachePlanNotice = true;
+        if (typeof step.content === "string") {
+          if (PLAN_MODE_NOTICE_RE.test(step.content)) {
+            betweenCachePlanNotice = true;
+          }
+          if (/\[Message\][\s\S]*sender=\S+\/task-\d+/i.test(step.content)) {
+            betweenCacheBgTaskMsg = true;
+          }
         }
         // An idle turn (calls=0) woken up later by an async background-task / subagent SYSTEM_MESSAGE
         // is an external wait, not active LLM latency or an active-turn gap.
@@ -2442,6 +2535,57 @@ export function analyzeTranscriptSessions(
       if (ctxTok > 0) {
         totalInputTokens += safeInTok;
         totalCacheReadTokens += safeCacheTok;
+
+        const bucketIdx = ctxTok < 41_000 ? 0 : ctxTok < 100_000 ? 1 : 2;
+        const bucket = contextSizeBuckets[bucketIdx]!;
+        let ceilingInT = 0;
+        if (!firstTokenTurnSeen) {
+          firstTokenTurnSeen = true;
+          if (safeCacheTok > 0) turn1WarmHits += 1;
+          ceilingInT = safeCacheTok > 0 ? safeInTok : ctxTok;
+          uncachedDecomposition.t1ColdTokens += safeInTok;
+        } else {
+          const prevTot = prevPhysicsCtxTok ?? ctxTok;
+          const delta = Math.max(0, ctxTok - prevTot);
+          ceilingInT = Math.min(ctxTok, Math.max(2049, delta));
+          const expectedCa = Math.min(prevTot, ctxTok);
+          const prefixLoss = Math.max(0, expectedCa - safeCacheTok);
+          const newTok = Math.max(0, safeInTok - prefixLoss);
+          uncachedDecomposition.newContentDeltaTokens += newTok;
+          if (prefixLoss > 0) {
+            const curM = curModel ?? "";
+            const mLower = curM.toLowerCase();
+            if (curM !== prevPhysicsModel) {
+              uncachedDecomposition.modelSwitchColdTokens += prefixLoss;
+              uncachedDecomposition.modelSwitchCount += 1;
+            } else if (delta < 2048 && prefixLoss >= 2000 && prefixLoss <= 2100) {
+              uncachedDecomposition.microTurn2049SurchargeTokens += prefixLoss;
+              uncachedDecomposition.microTurn2049Count += 1;
+            } else if (
+              mLower.includes("hydrogen") &&
+              !mLower.includes("tiered") &&
+              prevTot >= 25_000 &&
+              safeCacheTok >= 14_000 &&
+              safeCacheTok <= 23_000 &&
+              prefixLoss >= 10_000
+            ) {
+              uncachedDecomposition.asyncHydrogenCollapseTokens += prefixLoss;
+              uncachedDecomposition.asyncHydrogenCollapseCount += 1;
+            } else {
+              uncachedDecomposition.ttlCompactionOtherTokens += prefixLoss;
+              if (prefixLoss >= 10_000) {
+                uncachedDecomposition.ttlCompactionOtherCount += 1;
+              }
+            }
+          }
+        }
+        totalCeilingInTokens += ceilingInT;
+        bucket.turns += 1;
+        bucket.inputTokens += safeInTok;
+        bucket.cacheReadTokens += safeCacheTok;
+        bucket.ceilingInputTokens += ceilingInT;
+        prevPhysicsCtxTok = ctxTok;
+        prevPhysicsModel = curModel ?? "";
       }
       if (curModel && (ctxTok > 0 || safeOutTok > 0)) {
         const entry =
@@ -2519,6 +2663,18 @@ export function analyzeTranscriptSessions(
           cacheHitCount += 1;
         }
 
+        if (
+          prevCacheHadPlanSwitch &&
+          curModel &&
+          !seenModels.has(curModel) &&
+          !firstExitPlanRecorded &&
+          prevCacheModel &&
+          prevCacheModel !== curModel
+        ) {
+          firstExitPlanSamples.push(safeInTok);
+          firstExitPlanRecorded = true;
+        }
+
         if (prevCacheCtxTok !== null) {
           const isCompacted =
             prevCacheCtxTok >= 30_000 && ctxTok < prevCacheCtxTok * 0.78;
@@ -2527,6 +2683,30 @@ export function analyzeTranscriptSessions(
             lastCtxByModel.clear();
             cacheMissAttribution.compactionResets += 1;
           } else if (prevCacheCtxTok >= 10_000 && ctxTok >= 10_000) {
+            if (
+              prevCacheModel &&
+              curModel === prevCacheModel &&
+              !prevCacheHadPlanSwitch &&
+              !betweenCachePlanNotice
+            ) {
+              const rawAlignGapSec =
+                prevCachePlannerMs !== null && tPlanner !== null
+                  ? (tPlanner - prevCachePlannerMs) / 1000
+                  : null;
+              if (
+                rawAlignGapSec === null ||
+                (rawAlignGapSec >= 0 && rawAlignGapSec <= 60)
+              ) {
+                const alignedTok = Math.min(safeCacheTok, prevCacheCtxTok);
+                prefixAlignCacheSum += alignedTok;
+                prefixAlignPrevSum += prevCacheCtxTok;
+                const bIdx = ctxTok < 41_000 ? 0 : ctxTok < 100_000 ? 1 : 2;
+                const b = contextSizeBuckets[bIdx]!;
+                b.alignCacheSum += alignedTok;
+                b.alignPrevSum += prevCacheCtxTok;
+              }
+            }
+
             const hitRate = safeCacheTok / ctxTok;
             const retainedRatio = safeCacheTok / prevCacheCtxTok;
             if (hitRate < 0.5 && retainedRatio < 0.75) {
@@ -2552,6 +2732,10 @@ export function analyzeTranscriptSessions(
                 missStreak += 1;
                 if (missStreak > cacheMissAttribution.maxConsecutiveMisses) {
                   cacheMissAttribution.maxConsecutiveMisses = missStreak;
+                }
+
+                if (prevCacheModel && curModel === prevCacheModel && betweenCacheBgTaskMsg) {
+                  cacheMissAttribution.bgTaskWakeupMiss += 1;
                 }
 
                 if (prevCacheHadPlanSwitch || betweenCachePlanNotice) {
@@ -2592,6 +2776,7 @@ export function analyzeTranscriptSessions(
 
         if (curModel) {
           lastCtxByModel.set(curModel, ctxTok);
+          seenModels.add(curModel);
         }
         prevCacheCtxTok = ctxTok;
         prevCachePlannerMs = tPlanner;
@@ -2601,6 +2786,7 @@ export function analyzeTranscriptSessions(
         prevCacheHadPlanSwitch = hasPlanModeTool;
         betweenCacheUserInput = false;
         betweenCacheSysMsg = false;
+        betweenCacheBgTaskMsg = false;
         betweenCachePlanNotice = false;
         betweenCacheError = step.status === "ERROR";
         if (step.status === "ERROR" && hasNetworkDisconnectError(step.error, step.content)) {
@@ -2765,10 +2951,19 @@ export function analyzeTranscriptSessions(
       const genericSteps: TranscriptStep[] = [];
       let nextPlannerMs: number | null = null;
       let sawErrorBeforeNextPlanner = false;
+      const isSubagentIdleReply =
+        sessionKindEarly === "subagent" &&
+        (calls.length === 0 || calls.some((c) => c.name === "send_message"));
+      let sawSubagentWakeupSysMsg = false;
       for (let j = i + 1; j < steps.length; j++) {
         const nxt = steps[j]!;
         if (nxt.type === "USER_INPUT") break;
-        if (nxt.type === "SYSTEM_MESSAGE" && calls.length === 0) break;
+        if (nxt.type === "SYSTEM_MESSAGE") {
+          if (calls.length === 0) break;
+          if (isSubagentIdleReply) {
+            sawSubagentWakeupSysMsg = true;
+          }
+        }
         if (nxt.type === "ERROR_MESSAGE") {
           sawErrorBeforeNextPlanner = true;
           continue;
@@ -2934,10 +3129,14 @@ export function analyzeTranscriptSessions(
           }
           const llmSec = Math.max(0, (firstGeneric - tPlanner) / 1000);
           const spreadSec = Math.max(0, (lastGeneric - firstGeneric) / 1000);
-          const execSec =
+          const rawExecSec =
             nextPlannerMs !== null
               ? Math.max(0, (nextPlannerMs - lastGeneric) / 1000)
               : 0;
+          const execSec = sawSubagentWakeupSysMsg ? 0 : rawExecSec;
+          if (sawSubagentWakeupSysMsg && rawExecSec > 0) {
+            subagentIdleWaitSec += rawExecSec;
+          }
           const sseDurSec = Math.max(0, (lastGeneric - tPlanner) / 1000);
           if (sseDurSec <= 600) {
             if (sseDurSec >= 60) longSse60sTurns += 1;
@@ -3116,11 +3315,33 @@ export function analyzeTranscriptSessions(
       totalInputTokens + totalCacheReadTokens > 0
         ? totalCacheReadTokens / (totalInputTokens + totalCacheReadTokens)
         : 0,
+    prefixAlignmentRate:
+      prefixAlignPrevSum > 0 ? prefixAlignCacheSum / prefixAlignPrevSum : 0,
+    firstExitPlanMedianTokens: Math.round(medianOf(firstExitPlanSamples)),
+    firstExitPlanCount: firstExitPlanSamples.length,
     modelTokenBreakdown,
     over60sGapRatio: turnGapsTotal > 0 ? turnGapsOver60s / turnGapsTotal : 0,
     longSse60sTurns,
     longSse120sTurns,
     networkErrorCount,
+    turn1WarmHits,
+    physical2049CeilingRate:
+      totalInputTokens + totalCacheReadTokens > 0
+        ? (totalInputTokens + totalCacheReadTokens - totalCeilingInTokens) /
+          (totalInputTokens + totalCacheReadTokens)
+        : 0,
+    avoidableCacheLossPp:
+      totalInputTokens + totalCacheReadTokens > 0
+        ? round2(
+            ((totalInputTokens + totalCacheReadTokens - totalCeilingInTokens) /
+              (totalInputTokens + totalCacheReadTokens) -
+              totalCacheReadTokens / (totalInputTokens + totalCacheReadTokens)) *
+              100,
+          )
+        : 0,
+    subagentIdleWaitSec: round2(subagentIdleWaitSec),
+    uncachedDecomposition,
+    contextSizeBuckets,
     cacheMissAttribution,
   };
 }
@@ -3502,7 +3723,10 @@ export async function analyzePaths(
   options: AnalyzeOptions = {},
 ): Promise<BenchmarkMetrics> {
   const sessions = await loadFilteredSessions(inputs, options);
-  return analyzeTranscriptSessions(sessions);
+  const filtered = options.mainOnly
+    ? sessions.filter((s) => classifySessionKind(s) === "main")
+    : sessions;
+  return analyzeTranscriptSessions(filtered);
 }
 
 function splitSessionsByUsage(sessions: TranscriptStep[][]): UsageSplitBucket {
@@ -3562,10 +3786,11 @@ function formatModelBreakdownCell(m: BenchmarkMetrics): string | null {
   return entries
     .sort((a, b) => b[1].turns - a[1].turns)
     .slice(0, 4)
-    .map(
-      ([model, s]) =>
-        `${model}:${s.turns}T(in:${Math.round(s.inputTokens / 1000)}k,ca:${Math.round(s.cacheReadTokens / 1000)}k,out:${Math.round(s.outputTokens / 1000)}k)`,
-    )
+    .map(([model, s]) => {
+      const denom = s.inputTokens + s.cacheReadTokens;
+      const hitLabel = denom > 0 ? `${pct(s.cacheReadTokens / denom)},` : "";
+      return `${model}:${s.turns}T(${hitLabel}in:${Math.round(s.inputTokens / 1000)}k,ca:${Math.round(s.cacheReadTokens / 1000)}k,out:${Math.round(s.outputTokens / 1000)}k)`;
+    })
     .join("; ");
 }
 
@@ -3642,6 +3867,42 @@ export function formatMetricsMarkdown(m: BenchmarkMetrics): string {
       : []),
     `| Average Prompt Cache hit rate | ${pct(m.avgCacheHitRate)} |`,
     `| Weighted Prompt Cache hit rate (raw tokens) | ${pct(m.weightedCacheHitRate)} (in:${m.totalInputTokens.toLocaleString("en-US")}, cache:${m.totalCacheReadTokens.toLocaleString("en-US")}, out:${m.totalOutputTokens.toLocaleString("en-US")}) |`,
+    ...(m.llmTurns > 0
+      ? [
+          `| Physical 2,049-floor ceiling (avoidable loss) | ${pct(m.physical2049CeilingRate)} (${m.avoidableCacheLossPp.toFixed(2)} pp) |`,
+          `| Turn-1 cross-session warm hits | ${m.turn1WarmHits}/${m.sessions} |`,
+        ]
+      : []),
+    ...(m.uncachedDecomposition.modelSwitchCount > 0 ||
+    m.uncachedDecomposition.microTurn2049Count > 0 ||
+    m.uncachedDecomposition.asyncHydrogenCollapseCount > 0
+      ? [
+          `| Uncached decomposition (t1 / delta / <2K-surcharge / switch / H2-19K / ttl-other) | ${Math.round(m.uncachedDecomposition.t1ColdTokens / 1000)}k / ${Math.round(m.uncachedDecomposition.newContentDeltaTokens / 1000)}k / ${Math.round(m.uncachedDecomposition.microTurn2049SurchargeTokens / 1000)}k(${m.uncachedDecomposition.microTurn2049Count}) / ${Math.round(m.uncachedDecomposition.modelSwitchColdTokens / 1000)}k(${m.uncachedDecomposition.modelSwitchCount}) / ${Math.round(m.uncachedDecomposition.asyncHydrogenCollapseTokens / 1000)}k(${m.uncachedDecomposition.asyncHydrogenCollapseCount}) / ${Math.round(m.uncachedDecomposition.ttlCompactionOtherTokens / 1000)}k |`,
+        ]
+      : []),
+    ...(m.contextSizeBuckets.some((b) => b.turns > 0)
+      ? [
+          `| Cache by context (<41K / 41K-100K / >=100K) | ${m.contextSizeBuckets
+            .map((b) => {
+              const tot = b.inputTokens + b.cacheReadTokens;
+              const hit = tot > 0 ? pct(b.cacheReadTokens / tot) : "-";
+              const ceil = tot > 0 ? pct((tot - b.ceilingInputTokens) / tot) : "-";
+              return `${b.label}:${b.turns}T ${hit}(ceil ${ceil})`;
+            })
+            .join("; ")} |`,
+        ]
+      : []),
+    ...(m.subagentIdleWaitSec > 0
+      ? [`| Subagent idle wait excluded (s) | ${m.subagentIdleWaitSec.toFixed(1)} |`]
+      : []),
+    ...(m.prefixAlignmentRate > 0
+      ? [`| Same-model prefix alignment (<=60s) | ${pct(m.prefixAlignmentRate)} |`]
+      : []),
+    ...(m.firstExitPlanCount > 0
+      ? [
+          `| First exit_plan_mode cold context (med, n) | ${m.firstExitPlanMedianTokens.toLocaleString("en-US")} tok (n=${m.firstExitPlanCount}) |`,
+        ]
+      : []),
     ...(modelBreakdownCell ? [`| Model token breakdown | ${modelBreakdownCell} |`] : []),
     `| Turn gaps > 60s | ${pct(m.over60sGapRatio)} |`,
     ...(m.longSse60sTurns > 0
@@ -3695,6 +3956,11 @@ function formatCacheMissRows(a: CacheMissAttribution): string[] {
     const extraSuffix = extras.length > 0 ? `; ${extras.join(", ")}` : "";
     rows.push(
       `| Prompt Cache misses (active>=60s / idle>=60s / plan / err / async<60s / fast-other) | ${a.total} (${a.activeSlowGap} / ${a.idleOrWaitGap} / ${a.planModeSwitch} / ${a.errorRetry} / ${a.asyncWakeupFast} / ${a.fastReplicaOrPrefixMiss}${extraSuffix}) |`,
+    );
+  }
+  if (a.bgTaskWakeupMiss > 0) {
+    rows.push(
+      `| Background-task wakeup cache misses | ${a.bgTaskWakeupMiss} |`,
     );
   }
   if (a.sustainedCollapseRuns > 0) {
@@ -3764,6 +4030,7 @@ export function formatCompareMarkdown(
         ]
       : []),
     `| Prompt Cache hit rate | ${pct(before.avgCacheHitRate)} | ${pct(after.avgCacheHitRate)} | ${formatDelta(before.avgCacheHitRate, after.avgCacheHitRate)} |`,
+    `| Weighted Prompt Cache hit rate | ${pct(before.weightedCacheHitRate)} | ${pct(after.weightedCacheHitRate)} | ${formatDelta(before.weightedCacheHitRate, after.weightedCacheHitRate)} |`,
     `| Turn gaps > 60s | ${pct(before.over60sGapRatio)} | ${pct(after.over60sGapRatio)} | ${formatDelta(before.over60sGapRatio, after.over60sGapRatio)} |`,
     ...(before.longSse60sTurns > 0 || after.longSse60sTurns > 0
       ? [
@@ -3850,6 +4117,7 @@ export function formatUsageSplitMarkdown(split: UsageSplitMetrics): string {
         ]
       : []),
     `| Prompt Cache hit rate | ${pct(overall.avgCacheHitRate)} | ${pct(wo.avgCacheHitRate)} | ${pct(wf.avgCacheHitRate)} | ${formatDelta(wo.avgCacheHitRate, wf.avgCacheHitRate)} |`,
+    `| Weighted Prompt Cache hit rate | ${pct(overall.weightedCacheHitRate)} | ${pct(wo.weightedCacheHitRate)} | ${pct(wf.weightedCacheHitRate)} | ${formatDelta(wo.weightedCacheHitRate, wf.weightedCacheHitRate)} |`,
     `| Turn gaps > 60s | ${pct(overall.over60sGapRatio)} | ${pct(wo.over60sGapRatio)} | ${pct(wf.over60sGapRatio)} | ${formatDelta(wo.over60sGapRatio, wf.over60sGapRatio)} |`,
     ...(overall.longSse60sTurns > 0
       ? [
@@ -3915,6 +4183,7 @@ export function formatUsageSplitMarkdown(split: UsageSplitMetrics): string {
       `| Effective throughput (tok/s) | ${mo.effectiveTps.toFixed(1)} | ${mwo.effectiveTps.toFixed(1)} | ${mwf.effectiveTps.toFixed(1)} | ${formatDelta(mwo.effectiveTps, mwf.effectiveTps)} |`,
       `| Average context (tokens) | ${mo.avgContextTokens.toLocaleString("en-US")} | ${mwo.avgContextTokens.toLocaleString("en-US")} | ${mwf.avgContextTokens.toLocaleString("en-US")} | ${formatDelta(mwo.avgContextTokens, mwf.avgContextTokens)} |`,
       `| Prompt Cache hit rate | ${pct(mo.avgCacheHitRate)} | ${pct(mwo.avgCacheHitRate)} | ${pct(mwf.avgCacheHitRate)} | ${formatDelta(mwo.avgCacheHitRate, mwf.avgCacheHitRate)} |`,
+      `| Weighted Prompt Cache hit rate | ${pct(mo.weightedCacheHitRate)} | ${pct(mwo.weightedCacheHitRate)} | ${pct(mwf.weightedCacheHitRate)} | ${formatDelta(mwo.weightedCacheHitRate, mwf.weightedCacheHitRate)} |`,
       `| Turn gaps > 60s | ${pct(mo.over60sGapRatio)} | ${pct(mwo.over60sGapRatio)} | ${pct(mwf.over60sGapRatio)} | ${formatDelta(mwo.over60sGapRatio, mwf.over60sGapRatio)} |`,
     );
   }

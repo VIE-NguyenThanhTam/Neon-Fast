@@ -1,6 +1,6 @@
 {
   "name": "neon-fast",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Policy-compliant latency and tool-call accelerator plugin for Google Antigravity",
   "type": "module",
   "author": "VIE-NguyenThanhTam (based on agy-fast by inkwhite)",
@@ -37,8 +37,10 @@
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
+    "build:rust": "cargo build --release --manifest-path rust/Cargo.toml && node -e \"require('fs').mkdirSync('bin',{recursive:true});require('fs').copyFileSync('rust/target/release/neon-fast-rs','bin/neon-fast-rs')\"",
     "typecheck": "tsc --noEmit",
     "test": "npm run build && node scripts/test.mjs",
+    "test:rust": "cargo test --manifest-path rust/Cargo.toml",
     "validate": "agy plugin validate --strict .",
     "install:plugin": "node scripts/install.mjs install",
     "update:plugin": "node scripts/install.mjs update",

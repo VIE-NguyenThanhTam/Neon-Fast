@@ -1394,7 +1394,7 @@ describe("installer", () => {
     const conflictProj = await fs.mkdtemp(path.join(os.tmpdir(), "agy-fast-conflict-proj-"));
     try {
       const env = { ...process.env, HOME: conflictHome, USERPROFILE: conflictHome };
-      // Install global with eager (5/5) + legacy version 0.3.4, and project with default core (4/5) + current version (1.0.0)
+      // Install global with eager (5/5) + legacy version 0.3.4, and project with default core (4/5) + current version (1.0.1)
       execFileSync(
         process.execPath,
         [INSTALL_SCRIPT, "install", "--no-enable", "--no-acp", "--tool-loading", "eager"],
@@ -1415,7 +1415,7 @@ describe("installer", () => {
         [INSTALL_SCRIPT, "doctor", "--project", conflictProj, "--no-acp"],
         { env, encoding: "utf8" },
       );
-      assert.match(conflictDocOut, /Global sync\s+: CONFLICT — global .* \(v0\.3\.4, 5\/5 eager\) shares server 'neon-fast_fast' with this project install \(v1\.0\.0, 4\/5 eager\)/);
+      assert.match(conflictDocOut, /Global sync\s+: CONFLICT — global .* \(v0\.3\.4, 5\/5 eager\) shares server 'neon-fast_fast' with this project install \(v1\.0\.1, 4\/5 eager\)/);
 
       // Matching global version + eager count suppresses conflict notice
       execFileSync(
